@@ -227,6 +227,8 @@
   function vai(hash) { if (location.hash === hash) mostra(); else location.hash = hash; }
 
   function quanti(n, uno, tanti) { return n + ' ' + (n === 1 ? uno : tanti); }
+  // "a Mario", ma "ad Anna"
+  function aChi(nome) { return (/^[aA]/.test(nome) ? 'ad ' : 'a ') + nome; }
 
   // +39 3331234567 → "+39 333 123 4567", per leggerlo a colpo d'occhio
   function numeroBello(numero) {
@@ -701,7 +703,7 @@
 
     function menuContatto(x) {
       var op = [];
-      if (x.stato !== 'inviato') op.push({ testo: 'Invia ora a ' + (x.nome ? primoNome(x.nome) : 'questo numero'), classe: 'verde', azione: function () {
+      if (x.stato !== 'inviato') op.push({ testo: 'Invia ora ' + aChi(x.nome ? primoNome(x.nome) : 'questo numero'), classe: 'verde', azione: function () {
         if (x.stato === 'saltato') segna(x, 'dafare');
         scelto = x.numero; disegna(); window.scrollTo({ top: 0, behavior: 'smooth' });
       } });
@@ -752,7 +754,7 @@
       fineAttesa = (apertoIl || Date.now()) + (Number(dati.impostazioni.pausa) || 0) * 1000;
       disegna();
       var chi = c.nome ? primoNome(c.nome) : numeroBello(c.numero);
-      avviso('Inviato a ' + chi + (corrente() ? '' : '. Finito!'), { testo: 'Annulla', fai: function () { annulla(c, true); } });
+      avviso('Inviato ' + aChi(chi) + (corrente() ? '' : '. Finito!'), { testo: 'Annulla', fai: function () { annulla(c, true); } });
     }
 
     schermoInvio.alRitorno = function () {
