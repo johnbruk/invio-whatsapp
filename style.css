@@ -60,3 +60,20 @@ dialog { border: none; border-radius: 14px; padding: 18px; max-width: 360px; wid
 dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog h3 { margin: 0 0 6px; }
 dialog .grande { margin-top: 8px; }
+dialog ol { margin: 10px 0 6px; padding-left: 22px; }
+dialog ol li { margin: 6px 0; font-size: 15px; }
+
+/* scelta dei contatti dalla rubrica */
+dialog.scelta { max-width: 560px; width: 94%; height: 90vh; height: 90dvh; max-height: none; padding: 0; overflow: hidden; }
+dialog.scelta[open] { display: flex; flex-direction: column; }
+dialog.scelta:focus { outline: none; }
+.scelta-testa { padding: 16px 16px 4px; border-bottom: 1px solid #eef0f1; }
+.scelta-testa .riga { align-items: center; }
+.scelta-conta { margin: 0 0 0 auto; }
+.scelta-lista { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.scelta-lista li { border-bottom: 1px solid #eef0f1; }
+.scelta-lista label { display: flex; align-items: center; gap: 14px; padding: 10px 16px; cursor: pointer; }
+.scelta-lista input[type=checkbox] { width: 24px; height: 24px; padding: 0; margin: 0; flex: none; accent-color: var(--verde-scuro); }
+.scelta-lista .n { color: var(--grigio); font-size: 13px; }
+.scelta-piede { padding: 4px 16px 12px; border-top: 1px solid #eef0f1; }
+.scelta-piede .aiuto { margin: 8px 0 0; }

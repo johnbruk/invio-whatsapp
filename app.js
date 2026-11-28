@@ -15,7 +15,8 @@
 
   // ---------- dati ----------
   function vuoto() {
-    return { liste: [], impostazioni: { modo: 'auto', pausa: 3, prefisso: '39' }, aperto: null };
+    // rubrica: i contatti importati dal telefono, salvati solo qui per sceglierli lista per lista
+    return { liste: [], impostazioni: { modo: 'auto', pausa: 3, prefisso: '39' }, aperto: null, rubrica: null };
   }
   function carica() {
     try {
@@ -79,13 +80,81 @@
     return { contatti: out, scartate: scartate };
   }
 
+  // ---------- rubrica (file .vcf e contatti del telefono) ----------
+
+  // Un solo numero per persona: meglio il cellulare che il fisso.
+  function puntiNumero(t) {
+    var n = normalizzaNumero(t.numero), p = 0;
+    if (t.cellulare) p += 2;
+    if (/^393/.test(n)) p += 3;        // cellulare italiano
+    else if (/^390/.test(n)) p -= 3;   // fisso italiano
+    return p;
+  }
+  function numeroMigliore(tel) {
+    var meglio = null, punti = -Infinity;
+    (tel || []).forEach(function (t) {
+      if (!String(t.numero || '').replace(/\D/g, '')) return;
+      var p = puntiNumero(t);
+      if (p > punti) { punti = p; meglio = t.numero; }
+    });
+    return meglio;
+  }
+
+  // Android scrive i nomi con gli accenti così: "Nicol=C3=B2" (quoted-printable).
+  function decodificaQP(s, charset) {
+    var byte = [];
+    for (var i = 0; i < s.length; i++) {
+      var esa = s.substr(i + 1, 2);
+      if (s[i] === '=' && /^[0-9A-F]{2}$/i.test(esa)) { byte.push(parseInt(esa, 16)); i += 2; }
+      else Array.prototype.push.apply(byte, new TextEncoder().encode(s[i]));
+    }
+    try { return new TextDecoder(charset || 'utf-8').decode(new Uint8Array(byte)); }
+    catch (e) { return new TextDecoder('utf-8').decode(new Uint8Array(byte)); }
+  }
+  // "D\'Amico" → "D'Amico", "Bar\, Sport" → "Bar, Sport"
+  function togliEscape(s) { return String(s).replace(/\\[nN]/g, ' ').replace(/\\(.)/g, '$1'); }
+  function dividiCampi(s) {
+    return String(s).replace(/\\;/g, '\u0000').split(';').map(function (x) { return togliEscape(x.replace(/\u0000/g, ';')).trim(); });
+  }
+
+  function righeVcard(testo) {
+    var out = [];
+    String(testo).replace(/\r\n?/g, '\n').split('\n').forEach(function (r) {
+      var prima = out[out.length - 1];
+      if (prima !== undefined && /=$/.test(prima) && /QUOTED-PRINTABLE/i.test(prima.split(':')[0])) {
+        out[out.length - 1] = prima.slice(0, -1) + r.replace(/^[ \t]/, '');   // riga spezzata (quoted-printable)
+      } else if (prima !== undefined && /^[ \t]/.test(r)) {
+        out[out.length - 1] = prima + r.slice(1);                              // riga piegata
+      } else out.push(r);
+    });
+    return out;
+  }
+
+  function campoVcard(riga) {
+    var i = riga.indexOf(':');
+    if (i < 0) return null;
+    var testa = riga.slice(0, i).split(';'), valore = riga.slice(i + 1);
+    var param = testa.slice(1).join(';');
+    if (/QUOTED-PRINTABLE/i.test(param)) valore = decodificaQP(valore, (param.match(/CHARSET=([^;]+)/i) || [])[1]);
+    return { nome: testa[0].replace(/^.*\./, '').toUpperCase(), param: param, valore: valore };   // "item1.TEL" → "TEL"
+  }
+
   function daVcard(testo) {
-    var righe = [], nome = '', tel = [];
-    String(testo).replace(/\r?\n[ \t]/g, '').split(/\r?\n/).forEach(function (r) {
-      if (/^BEGIN:VCARD/i.test(r)) { nome = ''; tel = []; }
-      else if (/^FN[;:]/i.test(r)) nome = r.slice(r.indexOf(':') + 1).trim();
-      else if (/^TEL[;:]/i.test(r)) tel.push(r.slice(r.indexOf(':') + 1).trim());
-      else if (/^END:VCARD/i.test(r)) tel.forEach(function (t) { righe.push((nome ? nome + ';' : '') + t); });
+    var righe = [], scheda = null;
+    righeVcard(testo).forEach(function (r) {
+      var c = campoVcard(r);
+      if (!c) return;
+      if (c.nome === 'BEGIN' && /VCARD/i.test(c.valore)) scheda = { fn: '', n: '', tel: [] };
+      else if (!scheda) return;
+      else if (c.nome === 'FN') scheda.fn = togliEscape(c.valore).trim();
+      else if (c.nome === 'N') { var p = dividiCampi(c.valore); scheda.n = [p[1], p[2], p[0]].filter(Boolean).join(' '); }
+      else if (c.nome === 'TEL') scheda.tel.push({ numero: togliEscape(c.valore).replace(/^tel:/i, '').trim(), cellulare: /CELL|MOBILE|IPHONE/i.test(c.param) });
+      else if (c.nome === 'END' && /VCARD/i.test(c.valore)) {
+        var num = numeroMigliore(scheda.tel);
+        var nome = (scheda.fn || scheda.n).replace(/[;\s]+/g, ' ').trim();
+        if (num) righe.push((nome ? nome + ';' : '') + num);
+        scheda = null;
+      }
     });
     return righe.join('\n');
   }
@@ -136,9 +205,14 @@
   }
   function vai(hash) { if (location.hash === hash) mostra(); else location.hash = hash; }
 
-  function scegli(titolo, opzioni) {
+  function scegli(titolo, opzioni, passi) {
     var d = document.createElement('dialog');
     var h = document.createElement('h3'); h.textContent = titolo; d.appendChild(h);
+    if (passi && passi.length) {
+      var ol = document.createElement('ol');
+      passi.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
+      d.appendChild(ol);
+    }
     opzioni.concat([{ testo: 'Chiudi', classe: '' }]).forEach(function (o) {
       var b = document.createElement('button');
       b.className = 'grande ' + (o.classe || '');
@@ -222,35 +296,167 @@
       eMsg.focus(); eMsg.selectionStart = eMsg.selectionEnd = a + 6; aggiorna();
     };
 
+    function aggiungiRighe(testo) {
+      var prima = leggiContatti(eCon.value).contatti.length;
+      eCon.value = (eCon.value.trim() ? eCon.value.trim() + '\n' : '') + String(testo).trim();
+      aggiorna();
+      var nuovi = leggiContatti(eCon.value).contatti.length - prima;
+      avviso(nuovi > 0 ? (nuovi === 1 ? 'Aggiunto 1 contatto' : 'Aggiunti ' + nuovi + ' contatti') : 'Nessun contatto nuovo con un numero valido');
+    }
+
     $('#m-file').onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       var r = new FileReader();
       r.onload = function () {
         var testo = String(r.result);
-        if (/BEGIN:VCARD/i.test(testo)) testo = daVcard(testo);
-        eCon.value = (eCon.value.trim() ? eCon.value.trim() + '\n' : '') + testo.trim();
-        aggiorna(); avviso('File importato');
+        if (!/BEGIN:VCARD/i.test(testo)) return aggiungiRighe(testo);
+        // file della rubrica: lo teniamo su questo dispositivo e si scelgono i contatti
+        var letti = leggiContatti(daVcard(testo)).contatti;
+        if (!letti.length) return avviso('Nel file non ho trovato contatti con un numero');
+        dati.rubrica = { contatti: letti, il: Date.now() };
+        salva();
+        sceltaContatti();
       };
       r.readAsText(f);
       e.target.value = '';
     };
 
-    if ('contacts' in navigator && navigator.contacts && navigator.contacts.select) {
-      var bR = $('#m-rubrica'); bR.hidden = false;
-      bR.onclick = function () {
-        navigator.contacts.select(['name', 'tel'], { multiple: true }).then(function (scelti) {
-          var righe = [];
-          scelti.forEach(function (c) {
-            var nome = (c.name && c.name[0]) || '';
-            (c.tel || []).slice(0, 1).forEach(function (t) { righe.push((nome ? nome + ';' : '') + t); });
-          });
-          if (righe.length) {
-            eCon.value = (eCon.value.trim() ? eCon.value.trim() + '\n' : '') + righe.join('\n');
-            aggiorna();
-          }
-        }).catch(function () {});
+    // Elenco della rubrica con le caselle da spuntare: chi è spuntato sta nella lista.
+    function sceltaContatti() {
+      var rub = dati.rubrica.contatti.slice().sort(function (a, b) {
+        if (!a.nome !== !b.nome) return a.nome ? -1 : 1;
+        return a.nome.localeCompare(b.nome, 'it', { sensitivity: 'base' });
+      });
+      var presenti = {};
+      leggiContatti(eCon.value).contatti.forEach(function (c) { presenti[c.numero] = true; });
+      var scelti = {};
+      rub.forEach(function (c) { if (presenti[c.numero]) scelti[c.numero] = true; });
+
+      function el(tag, classe, testo) {
+        var x = document.createElement(tag);
+        if (classe) x.className = classe;
+        if (testo != null) x.textContent = testo;
+        return x;
+      }
+      function semplice(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+      var d = el('dialog', 'scelta');
+      var testa = el('div', 'scelta-testa');
+      testa.appendChild(el('h3', '', 'A chi mandi il messaggio?'));
+      var cerca = el('input'); cerca.type = 'search'; cerca.placeholder = 'Cerca nome o numero';
+      testa.appendChild(cerca);
+      var riga = el('div', 'riga');
+      var bTutti = el('button', 'piccolo', 'Tutti'), bNessuno = el('button', 'piccolo', 'Nessuno');
+      var conta = el('span', 'aiuto scelta-conta');
+      riga.appendChild(bTutti); riga.appendChild(bNessuno); riga.appendChild(conta);
+      testa.appendChild(riga);
+      d.appendChild(testa);
+
+      var ul = el('ul', 'scelta-lista');
+      var voci = rub.map(function (c) {
+        var li = el('li'), lab = el('label'), cb = el('input');
+        cb.type = 'checkbox'; cb.checked = !!scelti[c.numero];
+        cb.onchange = function () { if (cb.checked) scelti[c.numero] = true; else delete scelti[c.numero]; contaScelti(); };
+        var testo = el('div');
+        testo.appendChild(el('div', '', c.nome || 'Senza nome'));
+        testo.appendChild(el('div', 'n', '+' + c.numero));
+        lab.appendChild(cb); lab.appendChild(testo); li.appendChild(lab); ul.appendChild(li);
+        return { li: li, cb: cb, c: c, chiave: semplice(c.nome) + ' ' + c.numero };
+      });
+      d.appendChild(ul);
+      var vuoto = el('p', 'aiuto centro', 'Nessun contatto trovato'); vuoto.hidden = true;
+      d.appendChild(vuoto);
+
+      var piede = el('div', 'scelta-piede');
+      var bFatto = el('button', 'grande verde');
+      var bAnnulla = el('button', 'grande', 'Annulla');
+      var quando = new Date(dati.rubrica.il).toLocaleDateString('it-IT');
+      var nota = el('p', 'aiuto centro', 'Rubrica importata il ' + quando + ' · ');
+      var bDiNuovo = el('button', 'link', 'Importa di nuovo');
+      nota.appendChild(bDiNuovo);
+      piede.appendChild(bFatto); piede.appendChild(bAnnulla); piede.appendChild(nota);
+      d.appendChild(piede);
+
+      function contaScelti() {
+        var n = Object.keys(scelti).length;
+        conta.textContent = n === 1 ? '1 scelto' : n + ' scelti';
+        bFatto.textContent = 'Fatto (' + n + ')';
+      }
+      function visibili() { return voci.filter(function (v) { return !v.li.hidden; }); }
+      cerca.oninput = function () {
+        var q = semplice(cerca.value.trim()), cifre = cerca.value.replace(/\D/g, '');
+        voci.forEach(function (v) {
+          v.li.hidden = !!q && v.chiave.indexOf(q) < 0 && !(cifre && v.c.numero.indexOf(cifre) >= 0);
+        });
+        vuoto.hidden = visibili().length > 0;
       };
+      bTutti.onclick = function () { visibili().forEach(function (v) { v.cb.checked = true; scelti[v.c.numero] = true; }); contaScelti(); };
+      bNessuno.onclick = function () { visibili().forEach(function (v) { v.cb.checked = false; delete scelti[v.c.numero]; }); contaScelti(); };
+      function chiudi() { d.close(); d.remove(); }
+      bAnnulla.onclick = chiudi;
+      d.addEventListener('cancel', function () { d.remove(); });
+      bDiNuovo.onclick = function () { chiudi(); guidaRubrica(); };
+      bFatto.onclick = function () {
+        // tolgo chi era della rubrica ed è stato tolto, aggiungo i nuovi spuntati
+        var inRubrica = {}, gia = {};
+        rub.forEach(function (c) { inRubrica[c.numero] = true; });
+        var righe = eCon.value.split(/\r?\n/).filter(function (r) {
+          var c = r.trim() ? leggiRiga(r) : null;
+          if (c && inRubrica[c.numero] && !scelti[c.numero]) return false;
+          if (c) gia[c.numero] = true;
+          return r.trim() !== '';
+        });
+        rub.forEach(function (c) {
+          if (scelti[c.numero] && !gia[c.numero]) righe.push((c.nome ? c.nome + ';' : '') + '+' + c.numero);
+        });
+        eCon.value = righe.join('\n');
+        chiudi();
+        aggiorna();
+        var n = leggiContatti(eCon.value).contatti.length;
+        avviso(n === 1 ? 'Nella lista c\'è 1 contatto' : 'Nella lista ci sono ' + n + ' contatti');
+      };
+
+      contaScelti();
+      d.setAttribute('autofocus', '');   // niente tastiera all'apertura
+      document.body.appendChild(d);
+      if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+      if (document.activeElement === cerca) cerca.blur();
     }
+
+    function guidaRubrica() {
+      var iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var android = /Android/i.test(navigator.userAgent);
+      var passi = iphone ? [
+        'Apri l\'app Contatti e tocca «Liste» in alto a sinistra.',
+        'Tieni il dito su una lista (per esempio «Tutti i contatti», o una lista che hai creato) e scegli «Esporta».',
+        'Salva il file in «File».',
+        'Torna qui, tocca «Scegli il file» e prendi il file appena salvato.'
+      ] : android ? [
+        'Il modo più comodo: apri questa pagina con Chrome, lì scegli i contatti direttamente dalla rubrica.',
+        'Oppure apri l\'app Contatti, cerca «Esporta» (di solito in «Correggi e gestisci» o «Gestisci contatti») e salva il file .vcf.',
+        'Torna qui, tocca «Scegli il file» e prendi il file .vcf.'
+      ] : [
+        'Esporta i contatti in un file .vcf: da Google Contatti con «Esporta» → vCard, da iCloud selezionando i contatti → «Esporta vCard».',
+        'Poi tocca «Scegli il file» e prendi il file.'
+      ];
+      scegli('Contatti dalla rubrica', [{ testo: 'Scegli il file', classe: 'verde', azione: function () { $('#m-file').click(); } }], passi);
+    }
+
+    $('#m-rubrica').onclick = function () {
+      if (!('contacts' in navigator && navigator.contacts && navigator.contacts.select)) {
+        return dati.rubrica && dati.rubrica.contatti.length ? sceltaContatti() : guidaRubrica();
+      }
+      // Android con Chrome: la scelta la fa direttamente la rubrica del telefono
+      navigator.contacts.select(['name', 'tel'], { multiple: true }).then(function (scelti) {
+        var righe = [];
+        scelti.forEach(function (c) {
+          var nome = String((c.name && c.name[0]) || '').replace(/[;\s]+/g, ' ').trim();
+          var num = numeroMigliore((c.tel || []).map(function (t) { return { numero: t, cellulare: false }; }));
+          if (num) righe.push((nome ? nome + ';' : '') + num);
+        });
+        if (righe.length) aggiungiRighe(righe.join('\n'));
+      }).catch(function () {});
+    };
 
     $('#m-salva').onclick = function () {
       var msg = eMsg.value.trim();
@@ -450,8 +656,25 @@
     $('#s-pausa').onchange = function () { s.pausa = Number(this.value); salva(); avviso('Salvato'); };
     $('#s-prefisso').onchange = function () { s.prefisso = this.value.replace(/\D/g, ''); salva(); avviso('Salvato'); };
 
+    function mostraRubrica() {
+      var n = dati.rubrica ? dati.rubrica.contatti.length : 0;
+      $('#s-rubrica').hidden = !n;
+      if (n) $('#s-rubrica-testo').textContent = 'Su questo dispositivo è salvata la rubrica importata il ' +
+        new Date(dati.rubrica.il).toLocaleDateString('it-IT') + ' (' + n + ' contatti). Serve a scegliere i contatti per le liste.';
+    }
+    mostraRubrica();
+    $('#s-rubrica-cancella').onclick = function () {
+      scegli('Cancellare la rubrica salvata?', [{
+        testo: 'Sì, cancella', classe: 'rosso-testo', azione: function () {
+          dati.rubrica = null; salva(); mostraRubrica(); avviso('Rubrica cancellata. Le liste restano come sono.');
+        }
+      }]);
+    };
+
     $('#s-esporta').onclick = function () {
-      var blob = new Blob([JSON.stringify(dati, null, 2)], { type: 'application/json' });
+      // la rubrica resta sul dispositivo: nel file vanno solo liste e impostazioni
+      var copia = { liste: dati.liste, impostazioni: dati.impostazioni };
+      var blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'invio-whatsapp-' + new Date().toISOString().slice(0, 10) + '.json';

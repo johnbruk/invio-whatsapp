@@ -48,8 +48,8 @@
     <p class="aiuto">Una riga per persona: <b>nome;numero</b>. Se non sai il nome, scrivi solo il numero.</p>
     <textarea id="m-contatti" rows="10" placeholder="Mario;333 1234567&#10;Giulia;+39 347 7654321&#10;338 0000000"></textarea>
     <div class="riga">
-      <label class="piccolo bottone">Importa file (CSV/TXT/VCF)<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*" hidden></label>
-      <button class="piccolo" id="m-rubrica" hidden>Scegli dalla rubrica</button>
+      <button class="piccolo verde" id="m-rubrica">Dalla rubrica del telefono</button>
+      <label class="piccolo bottone">Importa file (CSV/TXT/VCF)<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*,text/vcard,text/x-vcard" hidden></label>
     </div>
     <p class="aiuto" id="m-conteggio"></p>
 
@@ -117,10 +117,16 @@
     <input id="s-prefisso" inputmode="numeric" placeholder="39">
 
     <label class="etichetta">Copia di sicurezza</label>
-    <p class="aiuto">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa.</p>
+    <p class="aiuto">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa. La rubrica salvata non va nel file: ci sono solo le liste.</p>
     <div class="riga">
       <button class="piccolo" id="s-esporta">Esporta</button>
       <label class="piccolo bottone">Importa<input type="file" id="s-importa" accept=".json,application/json" hidden></label>
+    </div>
+
+    <div id="s-rubrica" hidden>
+      <label class="etichetta">Rubrica salvata</label>
+      <p class="aiuto" id="s-rubrica-testo"></p>
+      <button class="piccolo" id="s-rubrica-cancella">Cancella la rubrica salvata</button>
     </div>
   </section>
 </template>

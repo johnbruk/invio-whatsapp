@@ -4,7 +4,10 @@ Webapp per mandare un messaggio personale ("Ciao {nome}, …") a tante persone, 
 
 - Per ogni persona l'app apre WhatsApp con il messaggio già scritto: **l'invio lo fai tu**, toccando *Invia*.
 - Quando torni nell'app, la persona viene segnata come "inviata" e il pulsante passa alla successiva.
-- Più liste, progressi salvati, importazione da CSV/TXT/VCF o dalla rubrica (Android).
+- Più liste, progressi salvati, importazione da CSV/TXT/VCF.
+- Contatti dalla rubrica: su Android con Chrome si scelgono direttamente; altrove si importa una volta il file .vcf
+  della rubrica (su iPhone: Contatti → Liste → tieni premuto → Esporta) e per ogni lista si spuntano le persone,
+  come in una lista broadcast. La rubrica resta salvata solo sul dispositivo e non va nel file "Esporta".
 - Funziona su telefono e computer; si può aggiungere alla schermata Home.
 - I contatti restano solo nel browser del dispositivo: non vengono caricati da nessuna parte.
 
