@@ -1,0 +1,62 @@
+[hidden] { display: none !important; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --verde: #25d366; --verde-scuro: #128c7e; --sfondo: #f0f2f5; --carta: #fff;
+  --testo: #111b21; --grigio: #667781; --bordo: #d1d7db; --fumetto: #d9fdd3;
+}
+html, body { margin: 0; background: var(--sfondo); color: var(--testo);
+  font: 16px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
+  background: var(--verde-scuro); color: #fff; padding: 12px 12px; padding-top: max(12px, env(safe-area-inset-top)); }
+header h1 { flex: 1; font-size: 19px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icona { background: none; border: none; color: #fff; font-size: 22px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+.icona:active { background: rgba(255,255,255,.15); }
+main { max-width: 640px; margin: 0 auto; padding: 14px 14px 40px; }
+.schermata > * { margin-top: 0; }
+.aiuto { color: var(--grigio); font-size: 14px; margin: 4px 0 10px; }
+.etichetta { display: block; font-weight: 600; margin: 18px 0 4px; }
+input, textarea, select { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--bordo);
+  border-radius: 10px; background: #fff; color: inherit; }
+textarea { resize: vertical; }
+button, .bottone { font: inherit; border: none; border-radius: 10px; cursor: pointer; background: #e9edef; color: var(--testo);
+  text-decoration: none; display: inline-block; text-align: center; }
+.grande { display: block; width: 100%; padding: 16px; font-size: 18px; font-weight: 600; margin: 14px 0 0; }
+.verde { background: var(--verde); color: #fff; }
+.verde:active { filter: brightness(.92); }
+.verde.attesa { background: #9bdcb3; pointer-events: none; }
+.rosso-testo { background: none; color: #c0392b; font-weight: 500; }
+.piccolo { padding: 9px 14px; font-size: 14px; }
+.link { background: none; color: var(--verde-scuro); font-weight: 600; padding: 0; text-decoration: underline; }
+.riga { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.centro { justify-content: center; text-align: center; }
+.anteprima { background: var(--fumetto); border-radius: 10px 10px 10px 2px; padding: 10px 12px; white-space: pre-wrap;
+  font-size: 15px; margin: 10px 0; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.anteprima:empty { display: none; }
+.card { background: var(--carta); border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.card h3 { margin: 0 0 4px; font-size: 17px; }
+.card .aiuto { margin: 0 0 8px; }
+.progresso { height: 10px; background: #dfe5e7; border-radius: 5px; overflow: hidden; }
+.progresso div { height: 100%; width: 0; background: var(--verde); transition: width .3s; }
+.stato { color: var(--grigio); font-size: 14px; margin: 6px 0 12px; }
+.scheda { background: var(--carta); border-radius: 14px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.chi { font-size: 26px; font-weight: 700; }
+.numero { color: var(--grigio); margin-bottom: 6px; }
+.fine { background: var(--carta); border-radius: 14px; padding: 24px; text-align: center; }
+.filtri { display: flex; gap: 6px; margin: 22px 0 8px; overflow-x: auto; }
+.filtri button { padding: 8px 12px; font-size: 14px; border-radius: 20px; white-space: nowrap; }
+.filtri button.attivo { background: var(--verde-scuro); color: #fff; }
+.elenco { list-style: none; padding: 0; margin: 0; background: var(--carta); border-radius: 12px; overflow: hidden; }
+.elenco li { display: flex; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #eef0f1; cursor: pointer; }
+.elenco li:last-child { border-bottom: none; }
+.elenco li .n { color: var(--grigio); font-size: 13px; }
+.elenco li .s { font-size: 13px; white-space: nowrap; }
+.elenco li.corrente { background: #fff7d6; }
+.elenco li.vuoto { color: var(--grigio); cursor: default; justify-content: center; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: #333; color: #fff;
+  padding: 12px 18px; border-radius: 24px; font-size: 15px; transition: transform .25s; max-width: 90%; z-index: 10; }
+#toast.visibile { transform: translateX(-50%) translateY(0); }
+dialog { border: none; border-radius: 14px; padding: 18px; max-width: 360px; width: 90%; }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog h3 { margin: 0 0 6px; }
+dialog .grande { margin-top: 8px; }

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#128c7e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Invio WA">
+<title>Invio WhatsApp</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="indietro" class="icona" aria-label="Indietro" hidden>←</button>
+  <h1 id="titolo">Invio WhatsApp</h1>
+  <button id="impostazioni" class="icona" aria-label="Impostazioni">⚙</button>
+</header>
+
+<main id="app"></main>
+
+<div id="toast" role="status"></div>
+
+<template id="t-home">
+  <section class="schermata">
+    <p class="aiuto">Prepari il messaggio una volta sola: l'app apre ogni chat con il nome giusto già scritto, tu tocchi <b>Invia</b> in WhatsApp.</p>
+    <div id="liste"></div>
+    <button class="grande verde" id="nuova">+ Nuova lista</button>
+  </section>
+</template>
+
+<template id="t-modifica">
+  <section class="schermata">
+    <label class="etichetta">Nome della lista</label>
+    <input id="m-nome" placeholder="Es. Invito assemblea sabato">
+
+    <label class="etichetta">Messaggio</label>
+    <p class="aiuto">Dove va il nome della persona scrivi <b>{nome}</b>.</p>
+    <textarea id="m-messaggio" rows="6" placeholder="Ciao {nome}, ..."></textarea>
+    <div class="riga">
+      <button class="piccolo" id="m-inserisci">Inserisci {nome}</button>
+    </div>
+    <div class="anteprima" id="m-anteprima"></div>
+
+    <label class="etichetta">Contatti</label>
+    <p class="aiuto">Una riga per persona: <b>nome;numero</b>. Se non sai il nome, scrivi solo il numero.</p>
+    <textarea id="m-contatti" rows="10" placeholder="Mario;333 1234567&#10;Giulia;+39 347 7654321&#10;338 0000000"></textarea>
+    <div class="riga">
+      <label class="piccolo bottone">Importa file (CSV/TXT/VCF)<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*" hidden></label>
+      <button class="piccolo" id="m-rubrica" hidden>Scegli dalla rubrica</button>
+    </div>
+    <p class="aiuto" id="m-conteggio"></p>
+
+    <button class="grande verde" id="m-salva">Salva e vai all'invio</button>
+    <button class="grande rosso-testo" id="m-elimina" hidden>Elimina lista</button>
+  </section>
+</template>
+
+<template id="t-invio">
+  <section class="schermata">
+    <div class="progresso"><div id="i-barra"></div></div>
+    <p class="stato" id="i-stato"></p>
+
+    <div class="scheda" id="i-scheda">
+      <div class="chi" id="i-chi"></div>
+      <div class="numero" id="i-numero"></div>
+      <div class="anteprima" id="i-testo"></div>
+      <a class="grande verde bottone" id="i-apri" href="#" rel="noopener">Apri WhatsApp</a>
+      <div class="riga centro">
+        <button class="piccolo" id="i-salta">Salta</button>
+        <button class="piccolo" id="i-segna">Segna come inviato</button>
+      </div>
+      <p class="aiuto centro" id="i-annulla-box" hidden>
+        <span id="i-annulla-testo"></span> <button class="link" id="i-annulla">Annulla</button>
+      </p>
+    </div>
+
+    <div class="fine" id="i-fine" hidden>
+      <div class="chi">Finito! 🎉</div>
+      <p class="aiuto">Tutti i messaggi di questa lista sono stati inviati.</p>
+    </div>
+
+    <div class="filtri">
+      <button data-f="dafare" class="attivo">Da fare</button>
+      <button data-f="inviati">Inviati</button>
+      <button data-f="saltati">Saltati</button>
+      <button data-f="tutti">Tutti</button>
+    </div>
+    <ul class="elenco" id="i-elenco"></ul>
+    <p class="aiuto">Tocca un nome per inviare proprio a lui, o per cambiarne lo stato.</p>
+    <button class="grande" id="i-modifica">Modifica messaggio o contatti</button>
+  </section>
+</template>
+
+<template id="t-impostazioni">
+  <section class="schermata">
+    <label class="etichetta">Come aprire WhatsApp</label>
+    <select id="s-modo">
+      <option value="auto">Automatico (consigliato)</option>
+      <option value="app">App WhatsApp (telefono o computer)</option>
+      <option value="web">WhatsApp Web nel browser</option>
+    </select>
+    <p class="aiuto">Se toccando il pulsante non succede niente, prova un'altra opzione.</p>
+
+    <label class="etichetta">Pausa minima tra un invio e l'altro</label>
+    <select id="s-pausa">
+      <option value="0">Nessuna</option>
+      <option value="3">3 secondi</option>
+      <option value="5">5 secondi</option>
+      <option value="8">8 secondi</option>
+    </select>
+    <p class="aiuto">Una piccola pausa riduce il rischio che WhatsApp ti segnali come spam.</p>
+
+    <label class="etichetta">Prefisso per numeri senza prefisso</label>
+    <input id="s-prefisso" inputmode="numeric" placeholder="39">
+
+    <label class="etichetta">Copia di sicurezza</label>
+    <p class="aiuto">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa.</p>
+    <div class="riga">
+      <button class="piccolo" id="s-esporta">Esporta</button>
+      <label class="piccolo bottone">Importa<input type="file" id="s-importa" accept=".json,application/json" hidden></label>
+    </div>
+  </section>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
