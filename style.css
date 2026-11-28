@@ -402,3 +402,19 @@ dialog.scelta[open] { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* lista broadcast */
+.tonale.largo.broadcast { margin: 0 0 18px; }
+dialog .grande { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: inherit; }
+dialog .grande.verde { color: var(--whatsapp-testo); }
+dialog .grande .ico { width: 20px; height: 20px; }
+dialog .etichetta-dialogo { margin: 18px 4px 6px; font-size: 15px; font-weight: 650; color: var(--grigio); }
+dialog .campo-testo { min-height: 110px; padding: 12px 14px; line-height: 1.45; resize: vertical; }
+dialog .nota-dialogo { margin: 4px 4px 0; font-size: 14px; color: var(--grigio); }
+dialog .persone-broadcast { margin: 12px 0 0; border-radius: 12px; background: var(--fondo); }
+dialog .persone-broadcast summary { padding: 13px 14px; font-weight: 600; cursor: pointer; }
+dialog .persone-broadcast ul { list-style: none; margin: 0; padding: 0 14px 10px; max-height: 40vh; overflow-y: auto; }
+dialog .persone-broadcast li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--linea); font-size: 15px; }
+dialog .persone-broadcast .n { color: var(--grigio); font-size: 13px; font-variant-numeric: tabular-nums; }
+dialog .limiti-broadcast { margin: 14px 0 6px; padding-left: 20px; color: var(--grigio); font-size: 14px; line-height: 1.45; }
+dialog .limiti-broadcast li { margin: 4px 0; }

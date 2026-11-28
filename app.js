@@ -239,6 +239,19 @@
   }
   function vai(hash) { if (location.hash === hash) mostra(); else location.hash = hash; }
 
+  function copiaTesto(testo, dentro) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(testo);
+    return new Promise(function (ok, ko) {
+      var t = document.createElement('textarea');
+      t.value = testo; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      (dentro || document.body).appendChild(t); t.select(); t.setSelectionRange(0, testo.length);
+      var fatto = false;
+      try { fatto = document.execCommand('copy'); } catch (e) { /* niente */ }
+      t.remove();
+      if (fatto) ok(); else ko();
+    });
+  }
+
   function quanti(n, uno, tanti) { return n + ' ' + (n === 1 ? uno : tanti); }
   // "a Mario", ma "ad Anna"
   function aChi(nome) { return (/^[aA]/.test(nome) ? 'ad ' : 'a ') + nome; }
@@ -698,6 +711,8 @@
           (sal ? (sal === 1 ? '. 1 l\'hai saltata: la trovi in «Saltati».' : '. ' + sal + ' le hai saltate: le trovi in «Saltati».') : '.');
       }
 
+      $('#i-broadcast').hidden = inv === tot;
+
       // «Tutti insieme» o «Una alla volta»
       var vistaTutti = dati.impostazioni.vista === 'tutti';
       $('#i-uno').hidden = vistaTutti;
@@ -857,6 +872,85 @@
       }
     }
     bApri.onclick = function (e) { apri(corrente(), e, bApri); };
+
+    // «Un solo Invia per tutti»: la lista broadcast di WhatsApp.
+    // L'app prepara il testo senza il nome e aiuta a farlo in WhatsApp; l'invio resta in WhatsApp.
+    $('#i-broadcast').onclick = function () {
+      var conNome = /\{nome(completo)?\}/i.test(lista.messaggio);
+      var testo = componi(lista.messaggio, { nome: '' }).replace(/^[\s,;:.!?-]+/, '');
+      testo = testo.charAt(0).toUpperCase() + testo.slice(1);
+      var persone = lista.contatti.filter(function (x) { return x.stato !== 'inviato'; });
+      if (!persone.length) persone = lista.contatti;
+
+      var d = el('dialog', 'broadcast');
+      d.appendChild(el('h3', '', 'Un solo Invia per tutti'));
+      d.appendChild(el('p', 'sotto', 'Con una lista broadcast di WhatsApp il messaggio arriva a tutti con un tocco, a ognuno in privato.'));
+      d.appendChild(el('p', 'etichetta-dialogo', 'Il messaggio, uguale per tutti'));
+      var area = el('textarea', 'campo campo-testo'); area.value = testo; area.rows = 4;
+      d.appendChild(area);
+      if (conNome) d.appendChild(el('p', 'nota-dialogo', 'Ho tolto il nome: con la lista broadcast il messaggio è uguale per tutti. Puoi correggerlo qui sopra.'));
+      var bCopia = el('button', 'grande verde');
+      function scrittaCopia(t) { bCopia.textContent = ''; bCopia.appendChild(icona('copia')); bCopia.appendChild(el('span', '', t)); }
+      scrittaCopia('Copia il messaggio');
+      bCopia.onclick = function () {
+        copiaTesto(area.value.trim(), d).then(function () { scrittaCopia('Copiato ✓'); avviso('Messaggio copiato: in WhatsApp tieni il dito nel campo e scegli «Incolla»'); },
+          function () { area.focus(); area.select(); avviso('Non riesco a copiare: tieni il dito sul testo e scegli «Copia»'); });
+      };
+      d.appendChild(bCopia);
+
+      d.appendChild(el('p', 'etichetta-dialogo', 'Poi in WhatsApp'));
+      var ol = el('ol');
+      ['Cerca «Liste broadcast» (o «Broadcast»): di solito è in Chat, nel menu ⋯ in alto, oppure in Impostazioni.',
+       'La prima volta tocca «Nuova lista» e scegli le persone (le trovi qui sotto). Dalle un nome, per esempio come il gruppo: la lista resta salvata e la prossima volta basta aprirla.',
+       'Apri la lista, tieni il dito nel campo del messaggio, scegli «Incolla» e tocca Invia.'
+      ].forEach(function (t) { ol.appendChild(el('li', '', t)); });
+      d.appendChild(ol);
+
+      var det = el('details', 'persone-broadcast');
+      det.appendChild(el('summary', '', quanti(persone.length, 'persona', 'persone') + ' da mettere nella lista'));
+      var ul = el('ul');
+      persone.slice().sort(function (a, b) {   // in ordine alfabetico, chi è senza nome in fondo
+        if (!a.nome !== !b.nome) return a.nome ? -1 : 1;
+        return (a.nome || '').localeCompare(b.nome || '', 'it', { sensitivity: 'base' });
+      })
+        .forEach(function (x) { var li = el('li'); li.appendChild(el('span', '', x.nome || 'Senza nome')); li.appendChild(el('span', 'n', numeroBello(x.numero))); ul.appendChild(li); });
+      det.appendChild(ul);
+      d.appendChild(det);
+
+      var avvisi = ['Arriva solo a chi ha salvato il tuo numero in rubrica: chi non l\'ha salvato non riceve niente.',
+        'Una lista tiene al massimo 256 persone.',
+        'In alcuni paesi WhatsApp permette solo un certo numero di broadcast al mese: il conto lo vedi in WhatsApp, nelle Impostazioni.'];
+      if (persone.length > 256) avvisi.unshift('Qui ci sono ' + persone.length + ' persone: servono ' + Math.ceil(persone.length / 256) + ' liste broadcast.');
+      var nota = el('ul', 'limiti-broadcast');
+      avvisi.forEach(function (t) { nota.appendChild(el('li', '', t)); });
+      d.appendChild(nota);
+
+      if (eTelefono()) {
+        var aWa = el('a', 'grande bottone-link'); aWa.href = 'whatsapp://'; aWa.textContent = 'Apri WhatsApp';
+        d.appendChild(aWa);
+      }
+      var bFatto = el('button', 'grande', 'Fatto: segna tutti come inviati');
+      bFatto.onclick = function () {
+        var prima = lista.contatti.map(function (x) { return { c: x, stato: x.stato, quando: x.quando }; });
+        lista.contatti.forEach(function (x) { if (x.stato !== 'inviato') { x.stato = 'inviato'; x.quando = Date.now(); } });
+        lista.aggiornata = Date.now(); salva();
+        chiudi(); disegna();
+        avviso('Tutti segnati come inviati', { testo: 'Annulla', fai: function () {
+          prima.forEach(function (p) { p.c.stato = p.stato; p.c.quando = p.quando; });
+          lista.aggiornata = Date.now(); salva(); disegna();
+        } });
+      };
+      d.appendChild(bFatto);
+      var bChiudi = el('button', 'grande', 'Chiudi');
+      function chiudi() { d.close(); d.remove(); }
+      bChiudi.onclick = chiudi;
+      d.appendChild(bChiudi);
+      d.addEventListener('cancel', function () { setTimeout(function () { d.remove(); }, 0); });
+      d.setAttribute('autofocus', '');
+      document.body.appendChild(d);
+      if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+      if (document.activeElement === area) area.blur();
+    };
     document.querySelectorAll('.vista button').forEach(function (b) {
       b.onclick = function () { dati.impostazioni.vista = b.getAttribute('data-v'); salva(); disegna(); };
     });

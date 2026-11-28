@@ -6,6 +6,9 @@ Webapp per mandare un messaggio personale ("Ciao {nome}, …") a tante persone, 
 - **Tutti insieme**: un elenco con tutti i messaggi già personalizzati, ognuno con il suo «Invia». Tornando da
   WhatsApp la riga diventa ✓ e l'elenco scorre in modo che il prossimo «Invia» sia nello stesso punto dello schermo.
   Oppure **Una alla volta**: una persona per volta con il pulsante grande in basso. L'app ricorda la scelta.
+- **Un solo Invia per tutti (lista broadcast)**: l'app prepara il messaggio senza il nome, lo copia e spiega come
+  usare una lista broadcast di WhatsApp (un tocco su Invia per tutti). Arriva solo a chi ha salvato il tuo numero,
+  massimo 256 persone per lista; in alcuni paesi WhatsApp limita i broadcast al mese.
 - Quando torni nell'app, la persona viene segnata come "inviata" e il pulsante passa alla successiva,
   sempre nello stesso punto in basso. Se ti sei sbagliato, "Annulla" nella barretta in basso.
 - La pausa anti-spam conta da quando apri WhatsApp: al ritorno il pulsante è già pronto.
