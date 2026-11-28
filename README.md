@@ -7,9 +7,13 @@ Webapp per mandare un messaggio personale ("Ciao {nome}, …") a tante persone, 
   sempre nello stesso punto in basso. Se ti sei sbagliato, "Annulla" nella barretta in basso.
 - La pausa anti-spam conta da quando apri WhatsApp: al ritorno il pulsante è già pronto.
 - Su iPhone, con l'app sulla schermata Home, WhatsApp si apre diretto (senza passare da una pagina web).
-- Più liste, progressi salvati, importazione da CSV/TXT/VCF.
-- Contatti dalla rubrica: su Android con Chrome si scelgono direttamente; altrove si importa una volta il file .vcf
-  della rubrica (su iPhone: Contatti → Liste → tieni premuto → Esporta) e per ogni lista si spuntano le persone,
+- Due schede in basso: **Messaggi** (quelli da inviare, con i progressi) e **Gruppi** (elenchi di persone da
+  riusare, es. «Direttivo», «Soci»). In un messaggio «Da un gruppo» aggiunge le persone di uno o più gruppi,
+  senza doppioni; il messaggio poi tiene le sue persone anche se il gruppo cambia.
+- Importazione da CSV/TXT/VCF.
+- Contatti dalla rubrica: su Android con Chrome, e su iPhone con «Contact Picker API» attiva in Safari
+  (Impostazioni → App → Safari → Avanzate → Feature Flags), si scelgono direttamente; altrove si importa una volta il file .vcf
+  della rubrica (su iPhone: Contatti → Liste → tieni premuto → Esporta) e per ogni messaggio o gruppo si spuntano le persone,
   come in una lista broadcast. La rubrica resta salvata solo sul dispositivo e non va nel file "Esporta".
 - Funziona su telefono e computer; si può aggiungere alla schermata Home.
 - I contatti restano solo nel browser del dispositivo: non vengono caricati da nessuna parte.

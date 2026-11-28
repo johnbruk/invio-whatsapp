@@ -16,7 +16,8 @@
   // ---------- dati ----------
   function vuoto() {
     // rubrica: i contatti importati dal telefono, salvati solo qui per sceglierli lista per lista
-    return { liste: [], impostazioni: { modo: 'auto', pausa: 3, prefisso: '39' }, aperto: null, rubrica: null };
+    // gruppi: le liste di persone da riusare (Direttivo, Soci…); un messaggio copia le persone quando lo crei
+    return { liste: [], gruppi: [], impostazioni: { modo: 'auto', pausa: 3, prefisso: '39' }, aperto: null, rubrica: null };
   }
   function carica() {
     try {
@@ -26,6 +27,7 @@
         var base = vuoto();
         d.impostazioni = Object.assign(base.impostazioni, d.impostazioni || {});
         d.liste = d.liste || [];
+        d.gruppi = d.gruppi || [];
         return d;
       }
     } catch (e) { /* memoria non disponibile */ }
@@ -36,6 +38,8 @@
     catch (e) { avviso('Attenzione: non riesco a salvare i dati su questo dispositivo.'); }
   }
   function trovaLista(id) { return dati.liste.filter(function (l) { return l.id === id; })[0]; }
+  function trovaGruppo(id) { return dati.gruppi.filter(function (g) { return g.id === id; })[0]; }
+  var personePerNuovo = null;   // «Scrivi un messaggio a questo gruppo»: le persone da mettere nel nuovo messaggio
   function nuovoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   // ---------- contatti ----------
@@ -159,8 +163,9 @@
     return righe.join('\n');
   }
 
-  function contattiInTesto(lista) {
-    return lista.contatti.map(function (c) { return (c.nome ? c.nome + ';' : '') + '+' + c.numero; }).join('\n');
+  function contattiInTesto(lista) { return testoContatti(lista.contatti); }
+  function testoContatti(contatti) {
+    return contatti.map(function (c) { return (c.nome ? c.nome + ';' : '') + '+' + c.numero; }).join('\n');
   }
 
   // ---------- messaggio e link ----------
@@ -222,6 +227,14 @@
     document.getElementById('impostazioni').hidden = opz.destra !== 'impostazioni';
     document.getElementById('testa-modifica').hidden = opz.destra !== 'modifica';
     document.body.classList.toggle('casa', !!opz.casa);
+    var schede = document.getElementById('schede');
+    schede.hidden = !opz.schede;
+    document.body.classList.toggle('con-schede', !!opz.schede);
+    schede.querySelectorAll('a').forEach(function (a) {
+      var attiva = a.getAttribute('data-s') === opz.schede;
+      a.classList.toggle('attiva', attiva);
+      if (attiva) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     document.title = opz.casa ? 'Invio WhatsApp' : titolo + ' – Invio WhatsApp';
   }
   function vai(hash) { if (location.hash === hash) mostra(); else location.hash = hash; }
@@ -271,7 +284,7 @@
   var profonditaPrima = null;
   function profondita(h) {
     if (/^#\/lista\/[^/]+\/modifica$/.test(h)) return 2;
-    if (/^#\/(lista\/[^/]+|nuova|impostazioni)$/.test(h)) return 1;
+    if (/^#\/(lista\/[^/]+|nuova|impostazioni|gruppo\/[^/]+)$/.test(h)) return 1;
     return 0;
   }
 
@@ -283,6 +296,9 @@
     else if ((m = h.match(/^#\/lista\/([^/]+)$/))) schermoInvio(trovaLista(m[1]));
     else if (h === '#/nuova') schermoModifica(null);
     else if (h === '#/impostazioni') schermoImpostazioni();
+    else if (h === '#/gruppi') schermoGruppi();
+    else if (h === '#/gruppo/nuovo') schermoGruppo(null);
+    else if ((m = h.match(/^#\/gruppo\/([^/]+)$/))) { if (trovaGruppo(m[1])) schermoGruppo(trovaGruppo(m[1])); else return vai('#/gruppi'); }
     else schermoHome();
     var p = profondita(location.hash || '#/'), s = app.querySelector('.schermata');
     if (s && profonditaPrima !== null && p !== profonditaPrima) s.classList.add(p > profonditaPrima ? 'va-avanti' : 'va-indietro');
@@ -304,17 +320,16 @@
   }
 
   function schermoHome() {
-    intestazione('Le tue liste', { destra: 'impostazioni', casa: true });
+    intestazione('Messaggi', { destra: 'impostazioni', casa: true, schede: 'messaggi' });
     app.innerHTML = '';
     app.appendChild(clona('t-home'));
     var box = $('#liste');
     if (!dati.liste.length) {
-      document.getElementById('titolo').textContent = 'Invio WhatsApp';
       var v = el('div', 'vuoto-casa');
       var img = el('img'); img.src = 'icon-192.png'; img.alt = '';
       v.appendChild(img);
       v.appendChild(el('h2', '', 'Prepara il primo messaggio'));
-      v.appendChild(el('p', '', 'Scrivi il messaggio una volta e scegli le persone. L\'app apre ogni chat con il nome giusto già scritto: tu tocchi Invia in WhatsApp.'));
+      v.appendChild(el('p', '', 'Scrivi il messaggio una volta e scegli le persone, dalla rubrica o da un gruppo. L\'app apre ogni chat con il nome giusto già scritto: tu tocchi Invia in WhatsApp.'));
       box.parentNode.insertBefore(v, box);
     }
     dati.liste.slice().sort(function (a, b) { return (b.aggiornata || 0) - (a.aggiornata || 0); }).forEach(function (l) {
@@ -323,7 +338,7 @@
       var restano = l.contatti.filter(function (c) { return c.stato === 'dafare'; }).length;
       var li = el('li'), b = el('button', 'riga-lista'); b.type = 'button';
       var t = el('span', 'testo');
-      t.appendChild(el('span', 'titolo', l.nome || 'Lista senza nome'));
+      t.appendChild(el('span', 'titolo', l.nome || 'Messaggio senza titolo'));
       var saltati = tot - fatti - restano;
       t.appendChild(el('span', 'sotto', !restano && tot
         ? (saltati ? 'Fatto: ' + quanti(fatti, 'inviato', 'inviati') + ', ' + quanti(saltati, 'saltato', 'saltati') : 'Fatto: ' + quanti(tot, 'persona', 'persone'))
@@ -339,49 +354,10 @@
     $('#nuova').onclick = function () { vai('#/nuova'); };
   }
 
-  function schermoModifica(lista) {
-    var nuova = !lista;
-    intestazione(nuova ? 'Nuova lista' : 'Modifica lista', { indietro: true });
-    app.innerHTML = '';
-    app.appendChild(clona('t-modifica'));
-    var eNome = $('#m-nome'), eMsg = $('#m-messaggio'), eCon = $('#m-contatti');
-    var eAnt = $('#m-anteprima'), eCont = $('#m-conteggio');
-
-    if (lista) {
-      eNome.value = lista.nome || '';
-      eMsg.value = lista.messaggio || '';
-      eCon.value = contattiInTesto(lista);
-      $('#m-elimina').hidden = false;
-    } else {
-      eMsg.value = 'Ciao {nome}, ';
-    }
-
-    function aggiorna() {
-      var r = leggiContatti(eCon.value);
-      var esempio = r.contatti.filter(function (c) { return c.nome; })[0] || { nome: 'Mario Rossi' };
-      var vuoto = !eMsg.value.trim();
-      $('#m-anteprima-box').hidden = vuoto;
-      eAnt.textContent = vuoto ? '' : componi(eMsg.value, esempio);
-      $('#m-anteprima-chi').textContent = 'Così lo legge ' + primoNome(esempio.nome) + ':';
-      var n = r.contatti.length, senzaNome = r.contatti.filter(function (c) { return !c.nome; }).length;
-      var frasi = [n === 1 ? '1 persona nella lista.' : n + ' persone nella lista.'];
-      if (senzaNome) frasi.push(senzaNome === 1 ? '1 senza nome: riceverà il messaggio senza nome.' : senzaNome + ' senza nome: riceveranno il messaggio senza nome.');
-      if (r.scartate) frasi.push(r.scartate === 1 ? '1 riga senza un numero valido verrà ignorata.' : r.scartate + ' righe senza un numero valido verranno ignorate.');
-      eCont.textContent = frasi.join(' ');
-    }
-    eMsg.oninput = aggiorna; eCon.oninput = aggiorna; aggiorna();
-
-    function inserisci(segnaposto) {
-      var a = eMsg.selectionStart != null ? eMsg.selectionStart : eMsg.value.length, b = eMsg.selectionEnd != null ? eMsg.selectionEnd : a;
-      if (document.activeElement !== eMsg && a === 0 && b === 0) a = b = eMsg.value.length;
-      eMsg.value = eMsg.value.slice(0, a) + segnaposto + eMsg.value.slice(b);
-      eMsg.focus(); eMsg.selectionStart = eMsg.selectionEnd = a + segnaposto.length; aggiorna();
-    }
-    $('#m-inserisci').onclick = function () { inserisci('{nome}'); };
-    $('#m-inserisci-tutto').onclick = function () { inserisci('{nomecompleto}'); };
-    // toccando i gettoni la tastiera resta aperta
-    ['#m-inserisci', '#m-inserisci-tutto'].forEach(function (s) { $(s).onmousedown = function (e) { e.preventDefault(); }; });
-
+  // Strumenti per scegliere le persone, uguali per i messaggi e per i gruppi:
+  // rubrica del telefono, file, elenco da spuntare e (nei messaggi) i gruppi.
+  // eCon è la casella con le persone (una per riga), aggiorna() ridisegna i conteggi.
+  function strumentiPersone(eCon, aggiorna, opz) {
     function aggiungiRighe(testo) {
       var prima = leggiContatti(eCon.value).contatti.length;
       eCon.value = (eCon.value.trim() ? eCon.value.trim() + '\n' : '') + String(testo).trim();
@@ -428,7 +404,7 @@
 
       var d = el('dialog', 'scelta');
       var testa = el('div', 'scelta-testa');
-      testa.appendChild(el('h3', '', 'A chi mandi il messaggio?'));
+      testa.appendChild(el('h3', '', opz.titoloScelta || 'A chi mandi il messaggio?'));
       var cerca = el('input'); cerca.type = 'search'; cerca.placeholder = 'Cerca nome o numero';
       testa.appendChild(cerca);
       var riga = el('div', 'riga');
@@ -499,7 +475,7 @@
         chiudi();
         aggiorna();
         var n = leggiContatti(eCon.value).contatti.length;
-        avviso(n === 1 ? 'Nella lista c\'è 1 contatto' : 'Nella lista ci sono ' + n + ' contatti');
+        avviso(n === 1 ? 'Ora c\'è 1 persona' : 'Ora ci sono ' + n + ' persone');
       };
 
       contaScelti();
@@ -556,6 +532,107 @@
       }).catch(function () {});
     };
 
+    // «Da un gruppo»: si spuntano uno o più gruppi e le loro persone entrano qui (senza doppioni)
+    var bGruppo = $('#m-gruppo');
+    if (bGruppo) bGruppo.onclick = function () {
+      var gruppi = dati.gruppi.filter(function (g) { return g.id !== opz.escludiGruppo && g.contatti.length; })
+        .sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it', { sensitivity: 'base' }); });
+      if (!gruppi.length) {
+        return scegli('Non hai ancora gruppi', [], null, 'Creali nella scheda «Gruppi» in basso, per esempio «Direttivo» o «Soci». Poi qui li scegli con un tocco.');
+      }
+      var presenti = {}, scelti = {};
+      leggiContatti(eCon.value).contatti.forEach(function (c) { presenti[c.numero] = true; });
+      var d = el('dialog', 'scelta-gruppi');
+      d.appendChild(el('h3', '', 'Da quali gruppi?'));
+      d.appendChild(el('p', 'sotto', 'Le persone che ci sono già non vengono ripetute.'));
+      var ul = el('ul', 'scelta-lista');
+      gruppi.forEach(function (g) {
+        var li = el('li'), lab = el('label'), cb = el('input'); cb.type = 'checkbox';
+        cb.onchange = function () { if (cb.checked) scelti[g.id] = true; else delete scelti[g.id]; conta(); };
+        var t = el('div');
+        t.appendChild(el('div', '', g.nome));
+        t.appendChild(el('div', 'n', quanti(g.contatti.length, 'persona', 'persone')));
+        lab.appendChild(cb); lab.appendChild(t); li.appendChild(lab); ul.appendChild(li);
+      });
+      d.appendChild(ul);
+      var bAgg = el('button', 'grande verde'), bNo = el('button', 'grande', 'Chiudi');
+      function nuovi() {
+        var visti = {}, righe = [];
+        gruppi.forEach(function (g) {
+          if (!scelti[g.id]) return;
+          g.contatti.forEach(function (c) {
+            if (presenti[c.numero] || visti[c.numero]) return;
+            visti[c.numero] = true; righe.push((c.nome ? c.nome + ';' : '') + '+' + c.numero);
+          });
+        });
+        return righe;
+      }
+      function conta() {
+        var n = nuovi().length, qualcuno = Object.keys(scelti).length > 0;
+        bAgg.textContent = !qualcuno ? 'Scegli un gruppo' : n ? 'Aggiungi ' + quanti(n, 'persona', 'persone') : 'Ci sono già tutti';
+        bAgg.disabled = !n;
+      }
+      function chiudi() { d.close(); d.remove(); }
+      bAgg.onclick = function () { var r = nuovi(); chiudi(); if (r.length) aggiungiRighe(r.join('\n')); };
+      bNo.onclick = chiudi;
+      d.addEventListener('cancel', function () { setTimeout(function () { d.remove(); }, 0); });
+      d.appendChild(bAgg); d.appendChild(bNo);
+      conta();
+      document.body.appendChild(d);
+      if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    };
+
+    return { aggiungiRighe: aggiungiRighe };
+  }
+
+  function schermoModifica(lista) {
+    var nuova = !lista;
+    intestazione(nuova ? 'Nuovo messaggio' : 'Modifica messaggio', { indietro: true });
+    app.innerHTML = '';
+    app.appendChild(clona('t-modifica'));
+    var eNome = $('#m-nome'), eMsg = $('#m-messaggio'), eCon = $('#m-contatti');
+    var eAnt = $('#m-anteprima'), eCont = $('#m-conteggio');
+
+    if (lista) {
+      eNome.value = lista.nome || '';
+      eMsg.value = lista.messaggio || '';
+      eCon.value = contattiInTesto(lista);
+      $('#m-elimina').hidden = false;
+    } else {
+      eMsg.value = 'Ciao {nome}, ';
+      if (personePerNuovo) { eCon.value = personePerNuovo; personePerNuovo = null; }
+    }
+
+    function aggiorna() {
+      var r = leggiContatti(eCon.value);
+      var esempio = r.contatti.filter(function (c) { return c.nome; })[0] || { nome: 'Mario Rossi' };
+      var vuoto = !eMsg.value.trim();
+      $('#m-anteprima-box').hidden = vuoto;
+      eAnt.textContent = vuoto ? '' : componi(eMsg.value, esempio);
+      $('#m-anteprima-chi').textContent = 'Così lo legge ' + primoNome(esempio.nome) + ':';
+      var n = r.contatti.length, senzaNome = r.contatti.filter(function (c) { return !c.nome; }).length;
+      var frasi = [n === 1 ? '1 persona riceverà il messaggio.' : n + ' persone riceveranno il messaggio.'];
+      $('#m-salva-gruppo').hidden = !n;
+      if (senzaNome) frasi.push(senzaNome === 1 ? '1 senza nome: riceverà il messaggio senza nome.' : senzaNome + ' senza nome: riceveranno il messaggio senza nome.');
+      if (r.scartate) frasi.push(r.scartate === 1 ? '1 riga senza un numero valido verrà ignorata.' : r.scartate + ' righe senza un numero valido verranno ignorate.');
+      eCont.textContent = frasi.join(' ');
+    }
+    eMsg.oninput = aggiorna; eCon.oninput = aggiorna; aggiorna();
+
+    function inserisci(segnaposto) {
+      var a = eMsg.selectionStart != null ? eMsg.selectionStart : eMsg.value.length, b = eMsg.selectionEnd != null ? eMsg.selectionEnd : a;
+      if (document.activeElement !== eMsg && a === 0 && b === 0) a = b = eMsg.value.length;
+      eMsg.value = eMsg.value.slice(0, a) + segnaposto + eMsg.value.slice(b);
+      eMsg.focus(); eMsg.selectionStart = eMsg.selectionEnd = a + segnaposto.length; aggiorna();
+    }
+    $('#m-inserisci').onclick = function () { inserisci('{nome}'); };
+    $('#m-inserisci-tutto').onclick = function () { inserisci('{nomecompleto}'); };
+    // toccando i gettoni la tastiera resta aperta
+    ['#m-inserisci', '#m-inserisci-tutto'].forEach(function (s) { $(s).onmousedown = function (e) { e.preventDefault(); }; });
+
+    strumentiPersone(eCon, aggiorna, {});
+    $('#m-salva-gruppo').onclick = function () { salvaComeGruppo(leggiContatti(eCon.value).contatti, eNome.value.trim()); };
+
     $('#m-salva').onclick = function () {
       var msg = eMsg.value.trim();
       var r = leggiContatti(eCon.value);
@@ -568,7 +645,7 @@
         return { nome: c.nome, numero: c.numero, stato: v ? v.stato : 'dafare', quando: v ? v.quando : null };
       });
       if (!lista) { lista = { id: nuovoId(), creata: Date.now() }; dati.liste.push(lista); }
-      lista.nome = eNome.value.trim() || 'Lista del ' + new Date().toLocaleDateString('it-IT');
+      lista.nome = eNome.value.trim() || 'Messaggio del ' + new Date().toLocaleDateString('it-IT');
       lista.messaggio = msg;
       lista.contatti = contatti;
       lista.aggiornata = Date.now();
@@ -578,7 +655,7 @@
     };
 
     $('#m-elimina').onclick = function () {
-      scegli('Eliminare "' + (lista.nome || 'questa lista') + '"?', [{
+      scegli('Eliminare «' + (lista.nome || 'questo messaggio') + '»?', [{
         testo: 'Sì, elimina', classe: 'rosso-testo', azione: function () {
           dati.liste = dati.liste.filter(function (l) { return l !== lista; });
           salva(); vai('#/');
@@ -589,7 +666,7 @@
 
   function schermoInvio(lista) {
     if (!lista) return vai('#/');
-    intestazione(lista.nome || 'Lista', { indietro: true, destra: 'modifica' });
+    intestazione(lista.nome || 'Messaggio', { indietro: true, destra: 'modifica' });
     var mostrato = null;   // chi c'è ora nella scheda grande, per farlo scorrere quando cambia
     app.innerHTML = '';
     app.appendChild(clona('t-invio'));
@@ -768,6 +845,109 @@
     disegna();
   }
 
+  // ---------- gruppi ----------
+  function anteprimaNomi(contatti) {
+    var nomi = contatti.filter(function (c) { return c.nome; }).map(function (c) { return primoNome(c.nome); });
+    return nomi.length ? ': ' + nomi.slice(0, 3).join(', ') + (contatti.length > 3 ? '…' : '') : '';
+  }
+
+  function schermoGruppi() {
+    intestazione('Gruppi', { destra: 'impostazioni', casa: true, schede: 'gruppi' });
+    app.innerHTML = '';
+    app.appendChild(clona('t-gruppi'));
+    var box = $('#gruppi');
+    if (!dati.gruppi.length) {
+      var v = el('div', 'vuoto-casa');
+      var ic = el('div', 'vuoto-icona'); ic.appendChild(icona('gruppo')); v.appendChild(ic);
+      v.appendChild(el('h2', '', 'Crea il tuo primo gruppo'));
+      v.appendChild(el('p', '', 'Un gruppo è un elenco di persone da riusare, per esempio «Direttivo» o «Soci». Quando scrivi un messaggio lo scegli con un tocco.'));
+      box.parentNode.insertBefore(v, box);
+    }
+    dati.gruppi.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it', { sensitivity: 'base' }); }).forEach(function (g) {
+      var li = el('li'), b = el('button', 'riga-lista'); b.type = 'button';
+      var av = el('span', 'avatar', (g.nome.trim()[0] || '?').toUpperCase()); av.setAttribute('aria-hidden', 'true');
+      var t = el('span', 'testo');
+      t.appendChild(el('span', 'titolo', g.nome));
+      t.appendChild(el('span', 'sotto', quanti(g.contatti.length, 'persona', 'persone') + anteprimaNomi(g.contatti)));
+      b.appendChild(av); b.appendChild(t);
+      b.onclick = function () { vai('#/gruppo/' + g.id); };
+      li.appendChild(b); box.appendChild(li);
+    });
+    $('#nuovo-gruppo').onclick = function () { vai('#/gruppo/nuovo'); };
+  }
+
+  function schermoGruppo(g) {
+    intestazione(g ? g.nome : 'Nuovo gruppo', { indietro: true });
+    app.innerHTML = '';
+    app.appendChild(clona('t-gruppo'));
+    var eNome = $('#g-nome'), eCon = $('#m-contatti'), eCont = $('#m-conteggio');
+    if (g) {
+      eNome.value = g.nome;
+      eCon.value = testoContatti(g.contatti);
+      $('#g-elimina').hidden = false;
+      $('#g-scrivi').hidden = false;
+    }
+    function aggiorna() {
+      var r = leggiContatti(eCon.value), n = r.contatti.length;
+      var frasi = [n === 1 ? '1 persona nel gruppo.' : n + ' persone nel gruppo.'];
+      if (r.scartate) frasi.push(r.scartate === 1 ? '1 riga senza un numero valido verrà ignorata.' : r.scartate + ' righe senza un numero valido verranno ignorate.');
+      eCont.textContent = frasi.join(' ');
+    }
+    eCon.oninput = aggiorna; aggiorna();
+    strumentiPersone(eCon, aggiorna, { escludiGruppo: g && g.id, titoloScelta: 'Chi c\'è nel gruppo?' });
+
+    $('#g-salva').onclick = function () {
+      var nome = eNome.value.trim(), r = leggiContatti(eCon.value);
+      if (!nome) { avviso('Dai un nome al gruppo'); eNome.focus(); return; }
+      if (!r.contatti.length) { avviso('Aggiungi almeno una persona con il numero'); return; }
+      if (!g) { g = { id: nuovoId(), creato: Date.now() }; dati.gruppi.push(g); }
+      g.nome = nome;
+      g.contatti = r.contatti.map(function (c) { return { nome: c.nome, numero: c.numero }; });
+      g.aggiornato = Date.now();
+      salva();
+      vai('#/gruppi');
+      avviso('Gruppo «' + nome + '» salvato');
+    };
+    $('#g-scrivi').onclick = function () {
+      personePerNuovo = eCon.value;   // quello che si vede ora, anche se non ancora salvato
+      vai('#/nuova');
+    };
+    $('#g-elimina').onclick = function () {
+      scegli('Eliminare il gruppo «' + g.nome + '»?', [{
+        testo: 'Sì, elimina', classe: 'rosso-testo', azione: function () {
+          dati.gruppi = dati.gruppi.filter(function (x) { return x !== g; });
+          salva(); vai('#/gruppi');
+          avviso('Gruppo eliminato. I messaggi restano come sono.');
+        }
+      }], null, 'Le persone restano nella rubrica e nei messaggi che hai già preparato.');
+    };
+  }
+
+  // «Salva queste persone come gruppo» dalla modifica di un messaggio
+  function salvaComeGruppo(contatti, proposta) {
+    if (!contatti.length) return avviso('Prima aggiungi qualche persona');
+    var d = el('dialog');
+    d.appendChild(el('h3', '', 'Salva come gruppo'));
+    d.appendChild(el('p', 'sotto', quanti(contatti.length, 'persona', 'persone') + '. Dai un nome al gruppo: lo ritrovi nella scheda «Gruppi».'));
+    var inp = el('input', 'campo'); inp.placeholder = 'Es. Direttivo, Soci, Amici'; inp.value = proposta || ''; inp.autocomplete = 'off';
+    d.appendChild(inp);
+    var ok = el('button', 'grande verde', 'Salva il gruppo'), no = el('button', 'grande', 'Annulla');
+    function chiudi() { d.close(); d.remove(); }
+    ok.onclick = function () {
+      var nome = inp.value.trim();
+      if (!nome) { inp.focus(); return; }
+      dati.gruppi.push({ id: nuovoId(), creato: Date.now(), aggiornato: Date.now(), nome: nome,
+        contatti: contatti.map(function (c) { return { nome: c.nome, numero: c.numero }; }) });
+      salva(); chiudi();
+      avviso('Gruppo «' + nome + '» salvato: ' + quanti(contatti.length, 'persona', 'persone'));
+    };
+    no.onclick = chiudi;
+    d.addEventListener('cancel', function () { setTimeout(function () { d.remove(); }, 0); });
+    d.appendChild(ok); d.appendChild(no);
+    document.body.appendChild(d);
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+
   function schermoImpostazioni() {
     intestazione('Impostazioni', { indietro: true });
     app.innerHTML = '';
@@ -784,20 +964,20 @@
       var n = dati.rubrica ? dati.rubrica.contatti.length : 0;
       $('#s-rubrica').hidden = !n;
       if (n) $('#s-rubrica-testo').textContent = 'Su questo dispositivo è salvata la rubrica importata il ' +
-        new Date(dati.rubrica.il).toLocaleDateString('it-IT') + ' (' + n + ' contatti). Serve a scegliere i contatti per le liste.';
+        new Date(dati.rubrica.il).toLocaleDateString('it-IT') + ' (' + n + ' contatti). Serve a scegliere le persone per i messaggi e i gruppi.';
     }
     mostraRubrica();
     $('#s-rubrica-cancella').onclick = function () {
       scegli('Cancellare la rubrica salvata?', [{
         testo: 'Sì, cancella', classe: 'rosso-testo', azione: function () {
-          dati.rubrica = null; salva(); mostraRubrica(); avviso('Rubrica cancellata. Le liste restano come sono.');
+          dati.rubrica = null; salva(); mostraRubrica(); avviso('Rubrica cancellata. Messaggi e gruppi restano come sono.');
         }
       }]);
     };
 
     $('#s-esporta').onclick = function () {
       // la rubrica resta sul dispositivo: nel file vanno solo liste e impostazioni
-      var copia = { liste: dati.liste, impostazioni: dati.impostazioni };
+      var copia = { liste: dati.liste, gruppi: dati.gruppi, impostazioni: dati.impostazioni };
       var blob = new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -813,7 +993,9 @@
           if (!d || !Array.isArray(d.liste)) throw new Error();
           var ids = {}; dati.liste.forEach(function (l) { ids[l.id] = true; });
           d.liste.forEach(function (l) { if (!ids[l.id]) dati.liste.push(l); });
-          salva(); avviso('Importate ' + d.liste.length + ' liste');
+          var idg = {}; dati.gruppi.forEach(function (g) { idg[g.id] = true; });
+          (d.gruppi || []).forEach(function (g) { if (g && g.id && !idg[g.id] && Array.isArray(g.contatti)) dati.gruppi.push(g); });
+          salva(); avviso('Importati ' + quanti(d.liste.length, 'messaggio', 'messaggi') + ' e ' + quanti((d.gruppi || []).length, 'gruppo', 'gruppi'));
         } catch (err) { avviso('File non valido'); }
       };
       r.readAsText(f);
@@ -843,6 +1025,7 @@
   document.getElementById('indietro').onclick = function () {
     var h = location.hash;
     var m = h.match(/^#\/lista\/([^/]+)\/modifica$/);
+    if (/^#\/gruppo\//.test(h)) return vai('#/gruppi');
     vai(m ? '#/lista/' + m[1] : '#/');
   };
   document.getElementById('impostazioni').onclick = function () { vai('#/impostazioni'); };

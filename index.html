@@ -23,7 +23,9 @@
   <symbol id="ic-piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="ic-spunta" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="ic-invia" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
-  <symbol id="ic-rubrica" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="ic-gruppo" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="ic-telefono" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="ic-messaggi" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
   <symbol id="ic-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8M16 17H8M10 9H8"/></symbol>
 </svg>
 
@@ -36,20 +38,57 @@
 
 <main id="app"></main>
 
+<nav class="schede" id="schede" aria-label="Sezioni" hidden>
+  <a href="#/" data-s="messaggi"><svg class="ico"><use href="#ic-messaggi"/></svg><span>Messaggi</span></a>
+  <a href="#/gruppi" data-s="gruppi"><svg class="ico"><use href="#ic-gruppo"/></svg><span>Gruppi</span></a>
+</nav>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <template id="t-home">
   <section class="schermata con-barra">
     <ul class="gruppo liste" id="liste"></ul>
     <div class="barra">
-      <button class="primario" id="nuova"><svg class="ico"><use href="#ic-piu"/></svg>Nuova lista</button>
+      <button class="primario" id="nuova"><svg class="ico"><use href="#ic-piu"/></svg>Nuovo messaggio</button>
+    </div>
+  </section>
+</template>
+
+<template id="t-gruppi">
+  <section class="schermata con-barra">
+    <ul class="gruppo liste" id="gruppi"></ul>
+    <div class="barra">
+      <button class="primario" id="nuovo-gruppo"><svg class="ico"><use href="#ic-piu"/></svg>Nuovo gruppo</button>
+    </div>
+  </section>
+</template>
+
+<template id="t-gruppo">
+  <section class="schermata con-barra modulo">
+    <label class="titolo-gruppo" for="g-nome">Nome del gruppo</label>
+    <div class="gruppo"><input id="g-nome" placeholder="Es. Direttivo, Soci, Amici" autocomplete="off"></div>
+
+    <label class="titolo-gruppo" for="m-contatti">Persone</label>
+    <div class="riga">
+      <button class="tonale" id="m-rubrica" type="button"><svg class="ico"><use href="#ic-telefono"/></svg>Dalla rubrica del telefono</button>
+      <button class="tonale neutro" id="m-gruppo" type="button"><svg class="ico"><use href="#ic-gruppo"/></svg>Da un altro gruppo</button>
+      <label class="tonale neutro"><svg class="ico"><use href="#ic-file"/></svg>Da un file<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*,text/vcard,text/x-vcard" hidden></label>
+    </div>
+    <div class="gruppo"><textarea id="m-contatti" rows="8" placeholder="Mario;333 1234567&#10;Giulia;+39 347 7654321&#10;338 0000000"></textarea></div>
+    <p class="nota" id="m-conteggio"></p>
+    <p class="nota">Puoi anche scrivere o incollare: una persona per riga, <b>nome;numero</b>.</p>
+
+    <button class="tonale largo" id="g-scrivi" type="button" hidden><svg class="ico"><use href="#ic-messaggi"/></svg>Scrivi un messaggio a questo gruppo</button>
+    <button class="pericolo" id="g-elimina" type="button" hidden>Elimina gruppo</button>
+    <div class="barra">
+      <button class="primario" id="g-salva" type="button">Salva il gruppo</button>
     </div>
   </section>
 </template>
 
 <template id="t-modifica">
   <section class="schermata con-barra modulo">
-    <label class="titolo-gruppo" for="m-nome">Nome della lista</label>
+    <label class="titolo-gruppo" for="m-nome">Titolo</label>
     <div class="gruppo"><input id="m-nome" placeholder="Es. Invito assemblea sabato" autocomplete="off"></div>
 
     <label class="titolo-gruppo" for="m-messaggio">Messaggio</label>
@@ -68,14 +107,16 @@
 
     <label class="titolo-gruppo" for="m-contatti">Persone</label>
     <div class="riga">
-      <button class="tonale" id="m-rubrica" type="button"><svg class="ico"><use href="#ic-rubrica"/></svg>Dalla rubrica del telefono</button>
+      <button class="tonale" id="m-gruppo" type="button"><svg class="ico"><use href="#ic-gruppo"/></svg>Da un gruppo</button>
+      <button class="tonale" id="m-rubrica" type="button"><svg class="ico"><use href="#ic-telefono"/></svg>Dalla rubrica del telefono</button>
       <label class="tonale neutro"><svg class="ico"><use href="#ic-file"/></svg>Da un file<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*,text/vcard,text/x-vcard" hidden></label>
     </div>
     <div class="gruppo"><textarea id="m-contatti" rows="7" placeholder="Mario;333 1234567&#10;Giulia;+39 347 7654321&#10;338 0000000"></textarea></div>
     <p class="nota" id="m-conteggio"></p>
+    <button class="link link-nota" id="m-salva-gruppo" type="button" hidden>Salva queste persone come gruppo</button>
     <p class="nota">Puoi anche scrivere o incollare: una persona per riga, <b>nome;numero</b>. Se non sai il nome, basta il numero.</p>
 
-    <button class="pericolo" id="m-elimina" type="button" hidden>Elimina lista</button>
+    <button class="pericolo" id="m-elimina" type="button" hidden>Elimina messaggio</button>
     <div class="barra">
       <button class="primario" id="m-salva" type="button">Salva e vai all'invio</button>
     </div>
@@ -148,10 +189,10 @@
 
     <h2 class="titolo-gruppo">Copia di sicurezza</h2>
     <div class="gruppo">
-      <button class="voce" id="s-esporta" type="button"><span>Esporta le liste</span></button>
-      <label class="voce"><span>Importa le liste</span><input type="file" id="s-importa" accept=".json,application/json" hidden></label>
+      <button class="voce" id="s-esporta" type="button"><span>Esporta messaggi e gruppi</span></button>
+      <label class="voce"><span>Importa messaggi e gruppi</span><input type="file" id="s-importa" accept=".json,application/json" hidden></label>
     </div>
-    <p class="nota">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa. La rubrica salvata non va nel file: ci sono solo le liste.</p>
+    <p class="nota">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa. La rubrica salvata non va nel file: ci sono solo i messaggi e i gruppi.</p>
 
     <div id="s-rubrica" hidden>
       <h2 class="titolo-gruppo">Rubrica salvata</h2>
