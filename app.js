@@ -17,7 +17,7 @@
   function vuoto() {
     // rubrica: i contatti importati dal telefono, salvati solo qui per sceglierli lista per lista
     // gruppi: le liste di persone da riusare (Direttivo, Soci…); un messaggio copia le persone quando lo crei
-    return { liste: [], gruppi: [], impostazioni: { modo: 'auto', pausa: 3, prefisso: '39' }, aperto: null, rubrica: null };
+    return { liste: [], gruppi: [], impostazioni: { modo: 'auto', pausa: 3, prefisso: '39', vista: 'tutti' }, aperto: null, rubrica: null };
   }
   function carica() {
     try {
@@ -290,6 +290,7 @@
 
   function mostra() {
     clearInterval(timerAttesa);
+    document.body.classList.remove('vista-tutti');
     var h = location.hash || '#/';
     var m;
     if ((m = h.match(/^#\/lista\/([^/]+)\/modifica$/))) schermoModifica(trovaLista(m[1]));
@@ -691,8 +692,28 @@
       $('#i-stato').textContent = quanti(inv, 'inviato', 'inviati') + ' su ' + tot + (sal ? ', ' + quanti(sal, 'saltato', 'saltati') : '');
 
       var c = corrente();
-      $('#i-scheda').hidden = !c;
       $('#i-fine').hidden = !!c;
+      if (!c) {
+        $('#i-fine-testo').textContent = (inv === 1 ? 'Hai scritto a 1 persona' : 'Hai scritto a ' + inv + ' persone') +
+          (sal ? (sal === 1 ? '. 1 l\'hai saltata: la trovi in «Saltati».' : '. ' + sal + ' le hai saltate: le trovi in «Saltati».') : '.');
+      }
+
+      // «Tutti insieme» o «Una alla volta»
+      var vistaTutti = dati.impostazioni.vista === 'tutti';
+      $('#i-uno').hidden = vistaTutti;
+      $('#i-tutti-box').hidden = !vistaTutti;
+      app.querySelector('.schermata').classList.toggle('vista-tutti', vistaTutti);
+      document.body.classList.toggle('vista-tutti', vistaTutti);
+      document.querySelectorAll('.vista button').forEach(function (b) {
+        var si = (b.getAttribute('data-v') === 'tutti') === vistaTutti;
+        b.classList.toggle('attivo', si); b.setAttribute('aria-pressed', si ? 'true' : 'false');
+      });
+      if (vistaTutti) {
+        if (!c) $('#i-fine-testo').textContent = $('#i-fine-testo').textContent.replace(/: la trovi in «Saltati»\.|: le trovi in «Saltati»\./, ': le trovi nell\'elenco qui sotto.');
+        disegnaTutti(); aggiornaPulsante(null); return;
+      }
+
+      $('#i-scheda').hidden = !c;
       if (c) {
         var chi = $('#i-chi'), num = $('#i-numero');
         num.textContent = '';
@@ -716,11 +737,7 @@
           var p = $('#i-persona'); p.classList.remove('entra'); void p.offsetWidth; p.classList.add('entra');
         }
         mostrato = c.numero;
-      } else {
-        mostrato = null;
-        $('#i-fine-testo').textContent = (inv === 1 ? 'Hai scritto a 1 persona' : 'Hai scritto a ' + inv + ' persone') +
-          (sal ? (sal === 1 ? '. 1 l\'hai saltata: la trovi in «Saltati».' : '. ' + sal + ' le hai saltate: le trovi in «Saltati».') : '.');
-      }
+      } else mostrato = null;
 
       var ul = $('#i-elenco'); ul.innerHTML = '';
       var vis = lista.contatti.filter(function (x) {
@@ -753,18 +770,53 @@
       });
     }
 
+    // Tutti i messaggi già pronti, uno per riga, ognuno con il suo «Invia».
+    // Le righe sono tutte alte uguali: quando una diventa «Inviato» le altre non si spostano.
+    function disegnaTutti() {
+      var ul = $('#i-tutti'); ul.innerHTML = '';
+      lista.contatti.forEach(function (x) {
+        var li = el('li', x.stato === 'inviato' ? 'inviato' : x.stato === 'saltato' ? 'saltato' : '');
+        li.setAttribute('data-numero', x.numero);
+        var t = el('div', 'rt-testo');
+        var nome = el('div', 'rt-nome');
+        nome.appendChild(el('span', '', x.nome || numeroBello(x.numero)));
+        if (x.stato === 'saltato') nome.appendChild(el('span', 's saltato', 'saltato'));
+        t.appendChild(nome);
+        t.appendChild(el('div', 'rt-msg', componi(lista.messaggio, x)));
+        t.onclick = function () { menuContatto(x); };
+        li.appendChild(t);
+        if (x.stato === 'inviato') {
+          var fatto = el('span', 'rt-fatto'); fatto.appendChild(icona('spunta')); fatto.appendChild(el('span', '', 'Inviato'));
+          fatto.onclick = function () { menuContatto(x); };
+          li.appendChild(fatto);
+        } else {
+          var a = el('a', 'rt-invia');
+          var l = linkWhatsApp(x.numero, componi(lista.messaggio, x));
+          a.href = l.href; if (l.target) a.target = l.target; a.rel = 'noopener';
+          a.setAttribute('aria-label', 'Invia ' + aChi(x.nome ? primoNome(x.nome) : numeroBello(x.numero)));
+          a.appendChild(icona('invia')); a.appendChild(el('span', 'rt-scritta', 'Invia'));
+          a.onclick = function (e) { apri(x, e, a); };
+          li.appendChild(a);
+        }
+        ul.appendChild(li);
+      });
+    }
+
     function aggiornaPulsante(c) {
       clearInterval(timerAttesa);
-      var scritta = $('#i-apri-testo');
+      var scritta = $('#i-apri-testo'), box = $('#i-tutti');
       function tick() {
         var resto = Math.ceil((fineAttesa - Date.now()) / 1000);
-        if (resto > 0) {
+        var inPausa = resto > 0;
+        box.classList.toggle('attesa', inPausa);
+        box.querySelectorAll('.rt-scritta').forEach(function (s) { s.textContent = inPausa ? resto + ' s' : 'Invia'; });
+        if (inPausa) {
           bApri.classList.add('attesa');
           scritta.textContent = 'Pausa… ' + resto + ' s';
         } else {
           clearInterval(timerAttesa);
           bApri.classList.remove('attesa');
-          scritta.textContent = 'Apri WhatsApp per ' + (c.nome ? primoNome(c.nome) : numeroBello(c.numero));
+          if (c) scritta.textContent = 'Apri WhatsApp per ' + (c.nome ? primoNome(c.nome) : numeroBello(c.numero));
         }
       }
       tick();
@@ -780,7 +832,7 @@
 
     function menuContatto(x) {
       var op = [];
-      if (x.stato !== 'inviato') op.push({ testo: 'Invia ora ' + aChi(x.nome ? primoNome(x.nome) : 'questo numero'), classe: 'verde', azione: function () {
+      if (x.stato !== 'inviato' && dati.impostazioni.vista !== 'tutti') op.push({ testo: 'Invia ora ' + aChi(x.nome ? primoNome(x.nome) : 'questo numero'), classe: 'verde', azione: function () {
         if (x.stato === 'saltato') segna(x, 'dafare');
         scelto = x.numero; disegna(); window.scrollTo({ top: 0, behavior: 'smooth' });
       } });
@@ -790,20 +842,24 @@
       scegli(x.nome || 'Senza nome', op, null, numeroBello(x.numero));
     }
 
-    // Quando si tocca "Apri WhatsApp" ricordiamo chi stiamo contattando.
-    bApri.onclick = function (e) {
+    // Quando si apre WhatsApp ricordiamo chi stiamo contattando (e dov'era il pulsante sullo schermo).
+    function apri(c, e, a) {
       if (fineAttesa > Date.now()) { e.preventDefault(); return; }
-      var c = corrente(); if (!c) { e.preventDefault(); return; }
+      if (!c || c.stato === 'inviato') { e.preventDefault(); return; }
       // doppio tocco per sbaglio: non apriamo la stessa chat due volte
       if (dati.aperto && dati.aperto.numero === c.numero && Date.now() - dati.aperto.t < 2000) { e.preventDefault(); return; }
-      dati.aperto = { lista: lista.id, numero: c.numero, t: Date.now() };
+      dati.aperto = { lista: lista.id, numero: c.numero, t: Date.now(), y: Math.round(a.getBoundingClientRect().top) };
       salva();
-      if (bApri.getAttribute('href').indexOf('whatsapp://') === 0) {
+      if (a.getAttribute('href').indexOf('whatsapp://') === 0) {
         // su computer la pagina resta aperta: evitiamo che il browser la lasci
         e.preventDefault();
-        window.location.href = bApri.getAttribute('href');
+        window.location.href = a.getAttribute('href');
       }
-    };
+    }
+    bApri.onclick = function (e) { apri(corrente(), e, bApri); };
+    document.querySelectorAll('.vista button').forEach(function (b) {
+      b.onclick = function () { dati.impostazioni.vista = b.getAttribute('data-v'); salva(); disegna(); };
+    });
 
     // "Annulla" nella barretta in basso: riporta la persona tra quelle da fare
     function annulla(c, eraInviato) {
@@ -824,12 +880,19 @@
 
     // apertoIl: quando era stato aperto WhatsApp. La pausa conta da lì,
     // così il tempo passato in WhatsApp vale già come pausa e al ritorno il pulsante è subito pronto.
-    function confermaInvio(c, apertoIl) {
+    function confermaInvio(c, apertoIl, yPrima) {
       segna(c, 'inviato');
       dati.aperto = null; salva();
       ultimoInviato = c; scelto = null;
       fineAttesa = (apertoIl || Date.now()) + (Number(dati.impostazioni.pausa) || 0) * 1000;
       disegna();
+      if (dati.impostazioni.vista === 'tutti' && yPrima != null) {
+        // la prossima persona da fare dopo quella appena inviata (o la prima rimasta)
+        var i = lista.contatti.indexOf(c);
+        var dopo = lista.contatti.slice(i + 1).concat(lista.contatti.slice(0, i)).filter(function (x) { return x.stato === 'dafare'; })[0];
+        var bott = dopo && app.querySelector('#i-tutti li[data-numero="' + dopo.numero + '"] .rt-invia');
+        if (bott) window.scrollBy(0, bott.getBoundingClientRect().top - yPrima);
+      }
       var chi = c.nome ? primoNome(c.nome) : numeroBello(c.numero);
       avviso('Inviato ' + aChi(chi) + (corrente() ? '' : '. Finito!'), { testo: 'Annulla', fai: function () { annulla(c, true); } });
     }
@@ -838,7 +901,7 @@
       var a = dati.aperto;
       if (!a || a.lista !== lista.id || Date.now() - a.t < 1200) return;
       var c = lista.contatti.filter(function (x) { return x.numero === a.numero; })[0];
-      if (c && c.stato !== 'inviato') confermaInvio(c, a.t);
+      if (c && c.stato !== 'inviato') confermaInvio(c, a.t, a.y);
       else { dati.aperto = null; salva(); }
     };
 

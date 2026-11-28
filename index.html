@@ -130,6 +130,23 @@
       <p class="stato" id="i-stato"></p>
     </div>
 
+    <div class="vista" role="group" aria-label="Come inviare">
+      <button data-v="tutti" type="button">Tutti insieme</button>
+      <button data-v="uno" type="button">Una alla volta</button>
+    </div>
+
+    <div class="fine" id="i-fine" hidden>
+      <div class="fine-segno"><svg class="ico"><use href="#ic-spunta"/></svg></div>
+      <h2>Finito!</h2>
+      <p class="nota" id="i-fine-testo"></p>
+    </div>
+
+    <div id="i-tutti-box" hidden>
+      <ul class="gruppo tutti" id="i-tutti"></ul>
+      <p class="nota">Tocca «Invia» accanto a ogni persona: si apre WhatsApp con il suo messaggio, tu tocchi Invia e torni. Tocca un nome per saltarlo o segnarlo come inviato.</p>
+    </div>
+
+    <div id="i-uno">
     <div id="i-scheda">
       <div class="persona" id="i-persona">
         <div class="chi" id="i-chi"></div>
@@ -145,12 +162,6 @@
       </div>
     </div>
 
-    <div class="fine" id="i-fine" hidden>
-      <div class="fine-segno"><svg class="ico"><use href="#ic-spunta"/></svg></div>
-      <h2>Finito!</h2>
-      <p class="nota" id="i-fine-testo"></p>
-    </div>
-
     <div class="filtri" role="group" aria-label="Mostra">
       <button data-f="dafare" class="attivo" type="button">Da fare</button>
       <button data-f="inviati" type="button">Inviati</button>
@@ -159,6 +170,7 @@
     </div>
     <ul class="gruppo elenco" id="i-elenco"></ul>
     <p class="nota">Tocca una persona per scriverle subito, saltarla o cambiarne lo stato.</p>
+    </div>
   </section>
 </template>
 

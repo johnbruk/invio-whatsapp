@@ -257,6 +257,42 @@ body.con-schede .schermata.con-barra { padding-bottom: calc(var(--alto-barra) + 
 .filtri button .num { margin-left: 6px; font-weight: 500; }
 .filtri button.attivo { background: var(--testo); color: var(--fondo); box-shadow: none; }
 
+/* «Tutti insieme» / «Una alla volta» */
+.vista { display: flex; gap: 2px; margin: 0 0 18px; padding: 3px; border-radius: 12px; background: var(--linea); }
+.vista button {
+  flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  color: var(--grigio); font-size: 15px; font-weight: 650;
+}
+.vista button.attivo { background: var(--carta); color: var(--testo); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.schermata.invio.vista-tutti { padding-bottom: calc(45vh + env(safe-area-inset-bottom)); }
+.vista-tutti .fine { padding-top: 8px; margin-bottom: 18px; }
+
+/* elenco con tutti i messaggi pronti: righe alte uguali, così niente si sposta */
+.tutti { list-style: none; margin: 0; padding: 0; }
+.tutti li { display: flex; align-items: center; gap: 12px; height: 92px; padding: 0 12px 0 16px; }
+.tutti li + li { box-shadow: inset 0 1px 0 var(--linea); }
+.rt-testo { flex: 1; min-width: 0; cursor: pointer; }
+.rt-nome { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.rt-nome > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.rt-nome .s { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--saltato-tenue); color: var(--saltato); }
+.rt-msg {
+  margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--grigio);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.rt-invia {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 108px; min-height: 50px; border-radius: 999px; background: var(--whatsapp); color: var(--whatsapp-testo);
+  font-size: 16px; font-weight: 700; text-decoration: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  transition: transform .12s, opacity .2s;
+}
+.rt-invia .ico { width: 18px; height: 18px; }
+.rt-invia:active { transform: scale(.96); }
+.tutti.attesa .rt-invia { opacity: .45; pointer-events: none; }
+.tutti li.saltato .rt-invia { background: var(--carta); color: var(--testo); box-shadow: inset 0 0 0 2px var(--whatsapp); }
+.rt-fatto { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 108px; min-height: 50px; color: var(--marchio); font-size: 15px; font-weight: 650; cursor: pointer; }
+.rt-fatto .ico { width: 18px; height: 18px; stroke-width: 2.6; }
+.tutti li.inviato .rt-testo { opacity: .5; }
+
 .elenco { list-style: none; margin: 0; padding: 0; }
 .elenco li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 10px 16px; cursor: pointer; }
 .elenco li + li { box-shadow: inset 0 1px 0 var(--linea); }
@@ -307,7 +343,9 @@ body.con-schede .schermata.con-barra { padding-bottom: calc(var(--alto-barra) + 
 #toast button { flex: none; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #8de6d6; font-size: 15px; font-weight: 700; cursor: pointer; }
 body:has(.schermata.con-barra) #toast { bottom: calc(var(--alto-barra) + 14px + env(safe-area-inset-bottom)); }
 body.con-schede:has(.schermata) #toast { bottom: calc(var(--alto-barra) + 74px + env(safe-area-inset-bottom)); }
-body:has(.schermata.invio #i-scheda:not([hidden])) #toast { bottom: calc(var(--alto-barra) + 70px + env(safe-area-inset-bottom)); }
+body:has(.schermata.invio #i-uno:not([hidden]) #i-scheda:not([hidden])) #toast { bottom: calc(var(--alto-barra) + 70px + env(safe-area-inset-bottom)); }
+/* nella vista «tutti» l'avviso va in alto, lontano dai pulsanti «Invia» sotto il pollice */
+body.vista-tutti:has(.schermata.invio) #toast { top: calc(60px + env(safe-area-inset-top)); bottom: auto; }
 
 /* finestre che salgono dal basso, come nelle app */
 dialog {

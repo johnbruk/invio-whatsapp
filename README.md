@@ -3,6 +3,9 @@
 Webapp per mandare un messaggio personale ("Ciao {nome}, …") a tante persone, una alla volta.
 
 - Per ogni persona l'app apre WhatsApp con il messaggio già scritto: **l'invio lo fai tu**, toccando *Invia*.
+- **Tutti insieme**: un elenco con tutti i messaggi già personalizzati, ognuno con il suo «Invia». Tornando da
+  WhatsApp la riga diventa ✓ e l'elenco scorre in modo che il prossimo «Invia» sia nello stesso punto dello schermo.
+  Oppure **Una alla volta**: una persona per volta con il pulsante grande in basso. L'app ricorda la scelta.
 - Quando torni nell'app, la persona viene segnata come "inviata" e il pulsante passa alla successiva,
   sempre nello stesso punto in basso. Se ti sei sbagliato, "Annulla" nella barretta in basso.
 - La pausa anti-spam conta da quando apri WhatsApp: al ritorno il pulsante è già pronto.
