@@ -241,7 +241,8 @@
   function scegli(titolo, opzioni, passi, sotto) {
     var d = document.createElement('dialog');
     var h = document.createElement('h3'); h.textContent = titolo; d.appendChild(h);
-    if (sotto) { var ps = document.createElement('p'); ps.className = 'sotto'; ps.textContent = sotto; d.appendChild(ps); }
+    if (sotto && sotto.nodeType) d.appendChild(sotto);
+    else if (sotto) { var ps = document.createElement('p'); ps.className = 'sotto'; ps.textContent = sotto; d.appendChild(ps); }
     if (passi && passi.length) {
       var ol = document.createElement('ol');
       passi.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
@@ -509,6 +510,18 @@
     function guidaRubrica() {
       var iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       var android = /Android/i.test(navigator.userAgent);
+      // iPhone: il modo più comodo è accendere in Safari la scelta diretta dalla rubrica
+      var consiglio = null;
+      if (iphone) {
+        consiglio = document.createDocumentFragment();
+        var box = el('div', 'consiglio');
+        box.appendChild(el('p', 'consiglio-titolo', 'Il modo più comodo: scegli i contatti direttamente dalla rubrica'));
+        box.appendChild(el('p', '', 'Apri Impostazioni → App → Safari → Avanzate → Feature Flags e attiva «Contact Picker API». ' +
+          'Su iOS 17 o prima: Impostazioni → Safari → Avanzate → Feature Flags.'));
+        box.appendChild(el('p', '', 'Poi chiudi e riapri questa app: il pulsante «Dalla rubrica del telefono» aprirà la rubrica dell\'iPhone.'));
+        consiglio.appendChild(box);
+        consiglio.appendChild(el('p', 'consiglio-oppure', 'Oppure, senza cambiare impostazioni, esporta i contatti:'));
+      }
       var passi = iphone ? [
         'Apri l\'app Contatti e tocca «Liste» in alto a sinistra.',
         'Tieni il dito su una lista (per esempio «Tutti i contatti», o una lista che hai creato) e scegli «Esporta».',
@@ -522,7 +535,7 @@
         'Esporta i contatti in un file .vcf: da Google Contatti con «Esporta» → vCard, da iCloud selezionando i contatti → «Esporta vCard».',
         'Poi tocca «Scegli il file» e prendi il file.'
       ];
-      scegli('Contatti dalla rubrica', [{ testo: 'Scegli il file', classe: 'verde', azione: function () { $('#m-file').click(); } }], passi);
+      scegli('Contatti dalla rubrica', [{ testo: 'Scegli il file', classe: 'verde', azione: function () { $('#m-file').click(); } }], passi, consiglio);
     }
 
     $('#m-rubrica').onclick = function () {

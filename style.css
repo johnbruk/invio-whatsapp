@@ -294,6 +294,11 @@ dialog::backdrop { background: rgba(8, 18, 16, .45); }
 dialog:focus { outline: none; }
 dialog h3 { margin: 14px 4px 2px; font-size: 19px; font-weight: 700; }
 dialog .sotto { margin: 0 4px 10px; color: var(--grigio); font-size: 15px; font-variant-numeric: tabular-nums; }
+dialog .consiglio { margin: 12px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--marchio-tenue); font-size: 15px; line-height: 1.45; }
+dialog .consiglio p { margin: 0 0 8px; }
+dialog .consiglio p:last-child { margin-bottom: 0; }
+dialog .consiglio .consiglio-titolo { font-weight: 700; color: var(--marchio); }
+dialog .consiglio-oppure { margin: 18px 4px 0; font-size: 15px; font-weight: 600; }
 dialog ol { margin: 12px 0 8px; padding-left: 24px; }
 dialog ol li { margin: 8px 0; font-size: 16px; line-height: 1.45; }
 dialog .grande {
