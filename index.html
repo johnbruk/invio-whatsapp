@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#128c7e">
+<meta name="theme-color" content="#edf2f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1513" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Invio WA">
 <title>Invio WhatsApp</title>
 <link rel="manifest" href="manifest.json">
@@ -13,120 +17,148 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <button id="indietro" class="icona" aria-label="Indietro" hidden>←</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-indietro" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="ic-impostazioni" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="ic-piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ic-spunta" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="ic-invia" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="ic-rubrica" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="ic-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8M16 17H8M10 9H8"/></symbol>
+</svg>
+
+<header id="barra-alta">
+  <button id="indietro" class="testa-tasto" aria-label="Indietro" hidden><svg class="ico"><use href="#ic-indietro"/></svg></button>
   <h1 id="titolo">Invio WhatsApp</h1>
-  <button id="impostazioni" class="icona" aria-label="Impostazioni">⚙</button>
+  <button id="testa-modifica" class="testa-tasto parola" hidden>Modifica</button>
+  <button id="impostazioni" class="testa-tasto" aria-label="Impostazioni"><svg class="ico"><use href="#ic-impostazioni"/></svg></button>
 </header>
 
 <main id="app"></main>
 
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <template id="t-home">
-  <section class="schermata">
-    <p class="aiuto">Prepari il messaggio una volta sola: l'app apre ogni chat con il nome giusto già scritto, tu tocchi <b>Invia</b> in WhatsApp.</p>
-    <div id="liste"></div>
-    <button class="grande verde" id="nuova">+ Nuova lista</button>
+  <section class="schermata con-barra">
+    <ul class="gruppo liste" id="liste"></ul>
+    <div class="barra">
+      <button class="primario" id="nuova"><svg class="ico"><use href="#ic-piu"/></svg>Nuova lista</button>
+    </div>
   </section>
 </template>
 
 <template id="t-modifica">
-  <section class="schermata">
-    <label class="etichetta">Nome della lista</label>
-    <input id="m-nome" placeholder="Es. Invito assemblea sabato">
+  <section class="schermata con-barra modulo">
+    <label class="titolo-gruppo" for="m-nome">Nome della lista</label>
+    <div class="gruppo"><input id="m-nome" placeholder="Es. Invito assemblea sabato" autocomplete="off"></div>
 
-    <label class="etichetta">Messaggio</label>
-    <p class="aiuto">Dove va il nome della persona scrivi <b>{nome}</b>.</p>
-    <textarea id="m-messaggio" rows="6" placeholder="Ciao {nome}, ..."></textarea>
-    <div class="riga">
-      <button class="piccolo" id="m-inserisci">Inserisci {nome}</button>
+    <label class="titolo-gruppo" for="m-messaggio">Messaggio</label>
+    <div class="gruppo">
+      <textarea id="m-messaggio" rows="5" placeholder="Ciao {nome}, ..."></textarea>
+      <div class="gettoni">
+        <button class="gettone" id="m-inserisci" type="button"><svg class="ico"><use href="#ic-piu"/></svg>Nome</button>
+        <button class="gettone" id="m-inserisci-tutto" type="button"><svg class="ico"><use href="#ic-piu"/></svg>Nome e cognome</button>
+      </div>
     </div>
-    <div class="anteprima" id="m-anteprima"></div>
-
-    <label class="etichetta">Contatti</label>
-    <p class="aiuto">Una riga per persona: <b>nome;numero</b>. Se non sai il nome, scrivi solo il numero.</p>
-    <textarea id="m-contatti" rows="10" placeholder="Mario;333 1234567&#10;Giulia;+39 347 7654321&#10;338 0000000"></textarea>
-    <div class="riga">
-      <button class="piccolo verde" id="m-rubrica">Dalla rubrica del telefono</button>
-      <label class="piccolo bottone">Importa file (CSV/TXT/VCF)<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*,text/vcard,text/x-vcard" hidden></label>
+    <p class="nota">Dove c'è {nome}, ognuno legge il suo nome.</p>
+    <div class="anteprima" id="m-anteprima-box">
+      <p class="nota" id="m-anteprima-chi"></p>
+      <div class="fumetto" id="m-anteprima"></div>
     </div>
-    <p class="aiuto" id="m-conteggio"></p>
 
-    <button class="grande verde" id="m-salva">Salva e vai all'invio</button>
-    <button class="grande rosso-testo" id="m-elimina" hidden>Elimina lista</button>
+    <label class="titolo-gruppo" for="m-contatti">Persone</label>
+    <div class="riga">
+      <button class="tonale" id="m-rubrica" type="button"><svg class="ico"><use href="#ic-rubrica"/></svg>Dalla rubrica del telefono</button>
+      <label class="tonale neutro"><svg class="ico"><use href="#ic-file"/></svg>Da un file<input type="file" id="m-file" accept=".csv,.txt,.vcf,text/*,text/vcard,text/x-vcard" hidden></label>
+    </div>
+    <div class="gruppo"><textarea id="m-contatti" rows="7" placeholder="Mario;333 1234567&#10;Giulia;+39 347 7654321&#10;338 0000000"></textarea></div>
+    <p class="nota" id="m-conteggio"></p>
+    <p class="nota">Puoi anche scrivere o incollare: una persona per riga, <b>nome;numero</b>. Se non sai il nome, basta il numero.</p>
+
+    <button class="pericolo" id="m-elimina" type="button" hidden>Elimina lista</button>
+    <div class="barra">
+      <button class="primario" id="m-salva" type="button">Salva e vai all'invio</button>
+    </div>
   </section>
 </template>
 
 <template id="t-invio">
-  <section class="schermata">
-    <div class="progresso"><div id="i-barra"></div></div>
-    <p class="stato" id="i-stato"></p>
+  <section class="schermata con-barra invio">
+    <div class="avanzamento">
+      <div class="progresso"><div id="i-barra"></div></div>
+      <p class="stato" id="i-stato"></p>
+    </div>
 
-    <div class="scheda" id="i-scheda">
-      <div class="chi" id="i-chi"></div>
-      <div class="numero" id="i-numero"></div>
-      <div class="anteprima" id="i-testo"></div>
-      <a class="grande verde bottone" id="i-apri" href="#" rel="noopener">Apri WhatsApp</a>
-      <div class="riga centro">
-        <button class="piccolo" id="i-salta">Salta</button>
-        <button class="piccolo" id="i-segna">Segna come inviato</button>
+    <div id="i-scheda">
+      <div class="persona" id="i-persona">
+        <div class="chi" id="i-chi"></div>
+        <div class="numero" id="i-numero"></div>
+        <div class="fumetto" id="i-testo"></div>
       </div>
-      <p class="aiuto centro" id="i-annulla-box" hidden>
-        <span id="i-annulla-testo"></span> <button class="link" id="i-annulla">Annulla</button>
-      </p>
+      <div class="barra">
+        <div class="riga due">
+          <button class="secondario" id="i-salta" type="button">Salta</button>
+          <button class="secondario" id="i-segna" type="button">Segna come inviato</button>
+        </div>
+        <a class="primario whatsapp" id="i-apri" href="#" rel="noopener"><svg class="ico"><use href="#ic-invia"/></svg><span id="i-apri-testo">Apri WhatsApp</span></a>
+      </div>
     </div>
 
     <div class="fine" id="i-fine" hidden>
-      <div class="chi">Finito! 🎉</div>
-      <p class="aiuto">Tutti i messaggi di questa lista sono stati inviati.</p>
+      <div class="fine-segno"><svg class="ico"><use href="#ic-spunta"/></svg></div>
+      <h2>Finito!</h2>
+      <p class="nota" id="i-fine-testo"></p>
     </div>
 
-    <div class="filtri">
-      <button data-f="dafare" class="attivo">Da fare</button>
-      <button data-f="inviati">Inviati</button>
-      <button data-f="saltati">Saltati</button>
-      <button data-f="tutti">Tutti</button>
+    <div class="filtri" role="group" aria-label="Mostra">
+      <button data-f="dafare" class="attivo" type="button">Da fare</button>
+      <button data-f="inviati" type="button">Inviati</button>
+      <button data-f="saltati" type="button">Saltati</button>
+      <button data-f="tutti" type="button">Tutti</button>
     </div>
-    <ul class="elenco" id="i-elenco"></ul>
-    <p class="aiuto">Tocca un nome per inviare proprio a lui, o per cambiarne lo stato.</p>
-    <button class="grande" id="i-modifica">Modifica messaggio o contatti</button>
+    <ul class="gruppo elenco" id="i-elenco"></ul>
+    <p class="nota">Tocca una persona per scriverle subito, saltarla o cambiarne lo stato.</p>
   </section>
 </template>
 
 <template id="t-impostazioni">
-  <section class="schermata">
-    <label class="etichetta">Come aprire WhatsApp</label>
-    <select id="s-modo">
-      <option value="auto">Automatico (consigliato)</option>
-      <option value="app">App WhatsApp (telefono o computer)</option>
-      <option value="web">WhatsApp Web nel browser</option>
-    </select>
-    <p class="aiuto">Se toccando il pulsante non succede niente, prova un'altra opzione.</p>
-
-    <label class="etichetta">Pausa minima tra un invio e l'altro</label>
-    <select id="s-pausa">
-      <option value="0">Nessuna</option>
-      <option value="3">3 secondi</option>
-      <option value="5">5 secondi</option>
-      <option value="8">8 secondi</option>
-    </select>
-    <p class="aiuto">Una piccola pausa riduce il rischio che WhatsApp ti segnali come spam.</p>
-
-    <label class="etichetta">Prefisso per numeri senza prefisso</label>
-    <input id="s-prefisso" inputmode="numeric" placeholder="39">
-
-    <label class="etichetta">Copia di sicurezza</label>
-    <p class="aiuto">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa. La rubrica salvata non va nel file: ci sono solo le liste.</p>
-    <div class="riga">
-      <button class="piccolo" id="s-esporta">Esporta</button>
-      <label class="piccolo bottone">Importa<input type="file" id="s-importa" accept=".json,application/json" hidden></label>
+  <section class="schermata impostazioni">
+    <h2 class="titolo-gruppo">WhatsApp</h2>
+    <div class="gruppo">
+      <label class="voce"><span>Apri con</span>
+        <select id="s-modo">
+          <option value="auto">Automatico</option>
+          <option value="app">App WhatsApp</option>
+          <option value="web">WhatsApp Web</option>
+        </select>
+      </label>
+      <label class="voce"><span>Pausa tra un invio e l'altro</span>
+        <select id="s-pausa">
+          <option value="0">Nessuna</option>
+          <option value="3">3 secondi</option>
+          <option value="5">5 secondi</option>
+          <option value="8">8 secondi</option>
+        </select>
+      </label>
+      <label class="voce"><span>Prefisso dei numeri senza</span>
+        <input id="s-prefisso" inputmode="numeric" placeholder="39" autocomplete="off">
+      </label>
     </div>
+    <p class="nota">Se il pulsante non apre WhatsApp, prova un'altra scelta in «Apri con». Una piccola pausa riduce il rischio che WhatsApp ti segnali come spam.</p>
+
+    <h2 class="titolo-gruppo">Copia di sicurezza</h2>
+    <div class="gruppo">
+      <button class="voce" id="s-esporta" type="button"><span>Esporta le liste</span></button>
+      <label class="voce"><span>Importa le liste</span><input type="file" id="s-importa" accept=".json,application/json" hidden></label>
+    </div>
+    <p class="nota">I dati restano solo su questo dispositivo. Per spostarli su un altro telefono o computer, esporta e poi importa. La rubrica salvata non va nel file: ci sono solo le liste.</p>
 
     <div id="s-rubrica" hidden>
-      <label class="etichetta">Rubrica salvata</label>
-      <p class="aiuto" id="s-rubrica-testo"></p>
-      <button class="piccolo" id="s-rubrica-cancella">Cancella la rubrica salvata</button>
+      <h2 class="titolo-gruppo">Rubrica salvata</h2>
+      <div class="gruppo">
+        <button class="voce pericolo-testo" id="s-rubrica-cancella" type="button"><span>Cancella la rubrica salvata</span></button>
+      </div>
+      <p class="nota" id="s-rubrica-testo"></p>
     </div>
   </section>
 </template>

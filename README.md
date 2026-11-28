@@ -3,7 +3,10 @@
 Webapp per mandare un messaggio personale ("Ciao {nome}, …") a tante persone, una alla volta.
 
 - Per ogni persona l'app apre WhatsApp con il messaggio già scritto: **l'invio lo fai tu**, toccando *Invia*.
-- Quando torni nell'app, la persona viene segnata come "inviata" e il pulsante passa alla successiva.
+- Quando torni nell'app, la persona viene segnata come "inviata" e il pulsante passa alla successiva,
+  sempre nello stesso punto in basso. Se ti sei sbagliato, "Annulla" nella barretta in basso.
+- La pausa anti-spam conta da quando apri WhatsApp: al ritorno il pulsante è già pronto.
+- Su iPhone, con l'app sulla schermata Home, WhatsApp si apre diretto (senza passare da una pagina web).
 - Più liste, progressi salvati, importazione da CSV/TXT/VCF.
 - Contatti dalla rubrica: su Android con Chrome si scelgono direttamente; altrove si importa una volta il file .vcf
   della rubrica (su iPhone: Contatti → Liste → tieni premuto → Esporta) e per ogni lista si spuntano le persone,

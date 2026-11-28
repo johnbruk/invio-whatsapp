@@ -174,6 +174,9 @@
     return t.replace(/ ?\{nome(completo)?\}/gi, '').replace(/^\s+/, '');
   }
 
+  function eIphone() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
   function eTelefono() {
     return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -184,30 +187,61 @@
     var modo = dati.impostazioni.modo;
     if (modo === 'web') return { href: 'https://web.whatsapp.com/send?phone=' + numero + '&text=' + enc, target: 'whatsapp_web' };
     if (modo === 'app') return { href: 'whatsapp://send?phone=' + numero + '&text=' + enc, target: '' };
+    // iPhone con l'app sulla schermata Home: wa.me passerebbe da una pagina web dentro l'app
+    // (un tocco in più all'andata e una finestra da chiudere al ritorno): meglio aprire WhatsApp diretto.
+    if (eIphone() && navigator.standalone === true) return { href: 'whatsapp://send?phone=' + numero + '&text=' + enc, target: '' };
     if (eTelefono()) return { href: 'https://wa.me/' + numero + '?text=' + enc, target: '' };
     return { href: 'whatsapp://send?phone=' + numero + '&text=' + enc, target: '' };
   }
 
   // ---------- interfaccia ----------
-  function avviso(testo) {
+  // Avviso in basso; con "azione" diventa una barretta con un pulsante (es. Annulla).
+  function avviso(testo, azione) {
     var t = document.getElementById('toast');
-    t.textContent = testo;
+    t.textContent = '';
+    var s = document.createElement('span'); s.textContent = testo; t.appendChild(s);
+    if (azione) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = azione.testo;
+      b.onclick = function () { nascondiAvviso(); azione.fai(); };
+      t.appendChild(b);
+    }
     t.classList.add('visibile');
     clearTimeout(avviso._t);
-    avviso._t = setTimeout(function () { t.classList.remove('visibile'); }, 2600);
+    avviso._t = setTimeout(nascondiAvviso, azione ? 8000 : 2600);   // con "Annulla" resta di più: si torna da WhatsApp
   }
+  function nascondiAvviso() { clearTimeout(avviso._t); document.getElementById('toast').classList.remove('visibile'); }
   function clona(id) { return document.getElementById(id).content.cloneNode(true); }
   function $(sel, radice) { return (radice || document).querySelector(sel); }
-  function intestazione(titolo, conIndietro) {
+
+  // opz: { indietro: true, destra: 'impostazioni' | 'modifica', casa: true }
+  function intestazione(titolo, opz) {
+    opz = opz || {};
     document.getElementById('titolo').textContent = titolo;
-    document.getElementById('indietro').hidden = !conIndietro;
-    document.title = titolo === 'Invio WhatsApp' ? titolo : titolo + ' · Invio WhatsApp';
+    document.getElementById('indietro').hidden = !opz.indietro;
+    document.getElementById('impostazioni').hidden = opz.destra !== 'impostazioni';
+    document.getElementById('testa-modifica').hidden = opz.destra !== 'modifica';
+    document.body.classList.toggle('casa', !!opz.casa);
+    document.title = opz.casa ? 'Invio WhatsApp' : titolo + ' – Invio WhatsApp';
   }
   function vai(hash) { if (location.hash === hash) mostra(); else location.hash = hash; }
 
-  function scegli(titolo, opzioni, passi) {
+  function quanti(n, uno, tanti) { return n + ' ' + (n === 1 ? uno : tanti); }
+
+  // +39 3331234567 → "+39 333 123 4567", per leggerlo a colpo d'occhio
+  function numeroBello(numero) {
+    var n = String(numero || '');
+    var m = n.match(/^39(3\d{2})(\d{3})(\d{3,5})$/);
+    if (m) return '+39 ' + m[1] + ' ' + m[2] + ' ' + m[3];
+    m = n.match(/^39(0\d{1,3})(\d{3,8})$/);
+    if (m) return '+39 ' + m[1] + ' ' + m[2];
+    return '+' + n;
+  }
+
+  function scegli(titolo, opzioni, passi, sotto) {
     var d = document.createElement('dialog');
     var h = document.createElement('h3'); h.textContent = titolo; d.appendChild(h);
+    if (sotto) { var ps = document.createElement('p'); ps.className = 'sotto'; ps.textContent = sotto; d.appendChild(ps); }
     if (passi && passi.length) {
       var ol = document.createElement('ol');
       passi.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ol.appendChild(li); });
@@ -220,51 +254,91 @@
       b.onclick = function () { d.close(); d.remove(); if (o.azione) o.azione(); };
       d.appendChild(b);
     });
+    d.addEventListener('cancel', function () { setTimeout(function () { d.remove(); }, 0); });
+    d.addEventListener('click', function (e) {   // tocco fuori dalla finestra = chiudi
+      var r = d.getBoundingClientRect();
+      if (e.target === d && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) { d.close(); d.remove(); }
+    });
     document.body.appendChild(d);
     if (d.showModal) d.showModal(); else d.setAttribute('open', '');
   }
 
   // ---------- schermate ----------
+  // profondità delle schermate, per farle scorrere avanti o indietro come in un'app
+  var profonditaPrima = null;
+  function profondita(h) {
+    if (/^#\/lista\/[^/]+\/modifica$/.test(h)) return 2;
+    if (/^#\/(lista\/[^/]+|nuova|impostazioni)$/.test(h)) return 1;
+    return 0;
+  }
+
   function mostra() {
     clearInterval(timerAttesa);
     var h = location.hash || '#/';
     var m;
-    if ((m = h.match(/^#\/lista\/([^/]+)\/modifica$/))) return schermoModifica(trovaLista(m[1]));
-    if ((m = h.match(/^#\/lista\/([^/]+)$/))) return schermoInvio(trovaLista(m[1]));
-    if (h === '#/nuova') return schermoModifica(null);
-    if (h === '#/impostazioni') return schermoImpostazioni();
-    return schermoHome();
+    if ((m = h.match(/^#\/lista\/([^/]+)\/modifica$/))) schermoModifica(trovaLista(m[1]));
+    else if ((m = h.match(/^#\/lista\/([^/]+)$/))) schermoInvio(trovaLista(m[1]));
+    else if (h === '#/nuova') schermoModifica(null);
+    else if (h === '#/impostazioni') schermoImpostazioni();
+    else schermoHome();
+    var p = profondita(location.hash || '#/'), s = app.querySelector('.schermata');
+    if (s && profonditaPrima !== null && p !== profonditaPrima) s.classList.add(p > profonditaPrima ? 'va-avanti' : 'va-indietro');
+    profonditaPrima = p;
+  }
+
+  function el(tag, classe, testo) {
+    var x = document.createElement(tag);
+    if (classe) x.className = classe;
+    if (testo != null) x.textContent = testo;
+    return x;
+  }
+  function icona(nome) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg'); svg.setAttribute('class', 'ico'); svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS(ns, 'use'); use.setAttribute('href', '#ic-' + nome);
+    svg.appendChild(use);
+    return svg;
   }
 
   function schermoHome() {
-    intestazione('Invio WhatsApp', false);
+    intestazione('Le tue liste', { destra: 'impostazioni', casa: true });
     app.innerHTML = '';
     app.appendChild(clona('t-home'));
     var box = $('#liste');
     if (!dati.liste.length) {
-      var p = document.createElement('p'); p.className = 'aiuto';
-      p.textContent = 'Non hai ancora nessuna lista. Creane una per iniziare.';
-      box.appendChild(p);
+      document.getElementById('titolo').textContent = 'Invio WhatsApp';
+      var v = el('div', 'vuoto-casa');
+      var img = el('img'); img.src = 'icon-192.png'; img.alt = '';
+      v.appendChild(img);
+      v.appendChild(el('h2', '', 'Prepara il primo messaggio'));
+      v.appendChild(el('p', '', 'Scrivi il messaggio una volta e scegli le persone. L\'app apre ogni chat con il nome giusto già scritto: tu tocchi Invia in WhatsApp.'));
+      box.parentNode.insertBefore(v, box);
     }
     dati.liste.slice().sort(function (a, b) { return (b.aggiornata || 0) - (a.aggiornata || 0); }).forEach(function (l) {
-      var tot = l.contatti.length, fatti = l.contatti.filter(function (c) { return c.stato === 'inviato'; }).length;
-      var card = document.createElement('div'); card.className = 'card';
-      var t = document.createElement('h3'); t.textContent = l.nome || 'Lista senza nome';
-      var s = document.createElement('p'); s.className = 'aiuto';
-      s.textContent = fatti + ' su ' + tot + ' inviati' + (fatti === tot && tot ? ' ✓' : '');
-      var bar = document.createElement('div'); bar.className = 'progresso';
-      var dentro = document.createElement('div'); dentro.style.width = (tot ? fatti / tot * 100 : 0) + '%';
-      bar.appendChild(dentro);
-      card.appendChild(t); card.appendChild(s); card.appendChild(bar);
-      card.onclick = function () { vai('#/lista/' + l.id); };
-      box.appendChild(card);
+      var tot = l.contatti.length;
+      var fatti = l.contatti.filter(function (c) { return c.stato === 'inviato'; }).length;
+      var restano = l.contatti.filter(function (c) { return c.stato === 'dafare'; }).length;
+      var li = el('li'), b = el('button', 'riga-lista'); b.type = 'button';
+      var t = el('span', 'testo');
+      t.appendChild(el('span', 'titolo', l.nome || 'Lista senza nome'));
+      var saltati = tot - fatti - restano;
+      t.appendChild(el('span', 'sotto', !restano && tot
+        ? (saltati ? 'Fatto: ' + quanti(fatti, 'inviato', 'inviati') + ', ' + quanti(saltati, 'saltato', 'saltati') : 'Fatto: ' + quanti(tot, 'persona', 'persone'))
+        : quanti(fatti, 'inviato', 'inviati') + ' su ' + tot + (saltati ? ', ' + quanti(saltati, 'saltato', 'saltati') : '')));
+      var a = el('span', 'anello' + (!restano && tot ? ' fatto' : ''));
+      a.style.setProperty('--p', tot ? Math.round(fatti / tot * 100) : 0);
+      a.setAttribute('aria-hidden', 'true');
+      if (!restano && tot) a.appendChild(icona('spunta'));
+      b.appendChild(t); b.appendChild(a);
+      b.onclick = function () { vai('#/lista/' + l.id); };
+      li.appendChild(b); box.appendChild(li);
     });
     $('#nuova').onclick = function () { vai('#/nuova'); };
   }
 
   function schermoModifica(lista) {
     var nuova = !lista;
-    intestazione(nuova ? 'Nuova lista' : 'Modifica lista', true);
+    intestazione(nuova ? 'Nuova lista' : 'Modifica lista', { indietro: true });
     app.innerHTML = '';
     app.appendChild(clona('t-modifica'));
     var eNome = $('#m-nome'), eMsg = $('#m-messaggio'), eCon = $('#m-contatti');
@@ -281,20 +355,29 @@
 
     function aggiorna() {
       var r = leggiContatti(eCon.value);
-      var primo = r.contatti[0] || { nome: 'Mario', numero: '' };
-      eAnt.textContent = eMsg.value.trim() ? componi(eMsg.value, primo.nome ? primo : { nome: 'Mario' }) : '';
-      var senzaNome = r.contatti.filter(function (c) { return !c.nome; }).length;
-      eCont.textContent = r.contatti.length + ' contatti validi' +
-        (senzaNome ? ' · ' + senzaNome + ' senza nome (riceveranno il messaggio senza nome)' : '') +
-        (r.scartate ? ' · ' + r.scartate + ' righe senza un numero valido (ignorate)' : '');
+      var esempio = r.contatti.filter(function (c) { return c.nome; })[0] || { nome: 'Mario Rossi' };
+      var vuoto = !eMsg.value.trim();
+      $('#m-anteprima-box').hidden = vuoto;
+      eAnt.textContent = vuoto ? '' : componi(eMsg.value, esempio);
+      $('#m-anteprima-chi').textContent = 'Così lo legge ' + primoNome(esempio.nome) + ':';
+      var n = r.contatti.length, senzaNome = r.contatti.filter(function (c) { return !c.nome; }).length;
+      var frasi = [n === 1 ? '1 persona nella lista.' : n + ' persone nella lista.'];
+      if (senzaNome) frasi.push(senzaNome === 1 ? '1 senza nome: riceverà il messaggio senza nome.' : senzaNome + ' senza nome: riceveranno il messaggio senza nome.');
+      if (r.scartate) frasi.push(r.scartate === 1 ? '1 riga senza un numero valido verrà ignorata.' : r.scartate + ' righe senza un numero valido verranno ignorate.');
+      eCont.textContent = frasi.join(' ');
     }
     eMsg.oninput = aggiorna; eCon.oninput = aggiorna; aggiorna();
 
-    $('#m-inserisci').onclick = function () {
-      var a = eMsg.selectionStart || eMsg.value.length, b = eMsg.selectionEnd || a;
-      eMsg.value = eMsg.value.slice(0, a) + '{nome}' + eMsg.value.slice(b);
-      eMsg.focus(); eMsg.selectionStart = eMsg.selectionEnd = a + 6; aggiorna();
-    };
+    function inserisci(segnaposto) {
+      var a = eMsg.selectionStart != null ? eMsg.selectionStart : eMsg.value.length, b = eMsg.selectionEnd != null ? eMsg.selectionEnd : a;
+      if (document.activeElement !== eMsg && a === 0 && b === 0) a = b = eMsg.value.length;
+      eMsg.value = eMsg.value.slice(0, a) + segnaposto + eMsg.value.slice(b);
+      eMsg.focus(); eMsg.selectionStart = eMsg.selectionEnd = a + segnaposto.length; aggiorna();
+    }
+    $('#m-inserisci').onclick = function () { inserisci('{nome}'); };
+    $('#m-inserisci-tutto').onclick = function () { inserisci('{nomecompleto}'); };
+    // toccando i gettoni la tastiera resta aperta
+    ['#m-inserisci', '#m-inserisci-tutto'].forEach(function (s) { $(s).onmousedown = function (e) { e.preventDefault(); }; });
 
     function aggiungiRighe(testo) {
       var prima = leggiContatti(eCon.value).contatti.length;
@@ -491,7 +574,8 @@
 
   function schermoInvio(lista) {
     if (!lista) return vai('#/');
-    intestazione(lista.nome || 'Lista', true);
+    intestazione(lista.nome || 'Lista', { indietro: true, destra: 'modifica' });
+    var mostrato = null;   // chi c'è ora nella scheda grande, per farlo scorrere quando cambia
     app.innerHTML = '';
     app.appendChild(clona('t-invio'));
 
@@ -506,36 +590,45 @@
       return lista.contatti.filter(function (c) { return c.stato === 'dafare'; })[0] || null;
     }
 
-    function etichettaStato(c) {
-      return c.stato === 'inviato' ? '✓ inviato' : c.stato === 'saltato' ? 'saltato' : '';
-    }
-
     function disegna() {
       var tot = lista.contatti.length;
-      var inv = lista.contatti.filter(function (c) { return c.stato === 'inviato'; }).length;
-      var sal = lista.contatti.filter(function (c) { return c.stato === 'saltato'; }).length;
+      var conta = { dafare: 0, inviato: 0, saltato: 0 };
+      lista.contatti.forEach(function (x) { conta[x.stato] = (conta[x.stato] || 0) + 1; });
+      var inv = conta.inviato, sal = conta.saltato;
       $('#i-barra').style.width = (tot ? inv / tot * 100 : 0) + '%';
-      $('#i-stato').textContent = 'Inviati ' + inv + ' su ' + tot + (sal ? ' · saltati ' + sal : '');
+      $('#i-stato').textContent = quanti(inv, 'inviato', 'inviati') + ' su ' + tot + (sal ? ', ' + quanti(sal, 'saltato', 'saltati') : '');
 
       var c = corrente();
       $('#i-scheda').hidden = !c;
       $('#i-fine').hidden = !!c;
       if (c) {
-        $('#i-chi').textContent = c.nome || 'Senza nome';
-        $('#i-numero').textContent = '+' + c.numero;
+        var chi = $('#i-chi'), num = $('#i-numero');
+        num.textContent = '';
+        if (c.nome) {
+          chi.textContent = primoNome(c.nome);
+          var resto = c.nome.slice(primoNome(c.nome).length).trim();
+          if (resto) { num.appendChild(el('b', '', resto)); num.appendChild(document.createTextNode('  ')); }
+          num.appendChild(document.createTextNode(numeroBello(c.numero)));
+        } else {
+          chi.textContent = numeroBello(c.numero);
+          num.textContent = 'Senza nome';
+        }
+        chi.classList.toggle('lungo', !c.nome || primoNome(c.nome).length > 9);
         var testo = componi(lista.messaggio, c);
         $('#i-testo').textContent = testo;
         var l = linkWhatsApp(c.numero, testo);
         bApri.href = l.href;
         if (l.target) bApri.target = l.target; else bApri.removeAttribute('target');
         aggiornaPulsante(c);
+        if (mostrato !== null && mostrato !== c.numero) {
+          var p = $('#i-persona'); p.classList.remove('entra'); void p.offsetWidth; p.classList.add('entra');
+        }
+        mostrato = c.numero;
+      } else {
+        mostrato = null;
+        $('#i-fine-testo').textContent = (inv === 1 ? 'Hai scritto a 1 persona' : 'Hai scritto a ' + inv + ' persone') +
+          (sal ? (sal === 1 ? '. 1 l\'hai saltata: la trovi in «Saltati».' : '. ' + sal + ' le hai saltate: le trovi in «Saltati».') : '.');
       }
-
-      var box = $('#i-annulla-box');
-      if (ultimoInviato) {
-        box.hidden = false;
-        $('#i-annulla-testo').textContent = '✓ Inviato a ' + (ultimoInviato.nome || '+' + ultimoInviato.numero) + '.';
-      } else box.hidden = true;
 
       var ul = $('#i-elenco'); ul.innerHTML = '';
       var vis = lista.contatti.filter(function (x) {
@@ -543,36 +636,43 @@
           (filtro === 'inviati' && x.stato === 'inviato') || (filtro === 'saltati' && x.stato === 'saltato');
       });
       if (!vis.length) {
-        var v = document.createElement('li'); v.className = 'vuoto'; v.textContent = 'Nessuno qui'; ul.appendChild(v);
+        ul.appendChild(el('li', 'vuoto', filtro === 'dafare' ? 'Non resta nessuno da fare' : filtro === 'inviati' ? 'Non hai ancora inviato a nessuno' : filtro === 'saltati' ? 'Non hai saltato nessuno' : 'Nessuno nella lista'));
       }
       vis.forEach(function (x) {
-        var li = document.createElement('li');
-        if (c && x.numero === c.numero) li.className = 'corrente';
-        var sx = document.createElement('div');
-        var nn = document.createElement('div'); nn.textContent = x.nome || 'Senza nome';
-        var num = document.createElement('div'); num.className = 'n'; num.textContent = '+' + x.numero;
-        sx.appendChild(nn); sx.appendChild(num);
-        var st = document.createElement('div'); st.className = 's'; st.textContent = etichettaStato(x);
-        li.appendChild(sx); li.appendChild(st);
+        var li = el('li');
+        var sx = el('div');
+        sx.appendChild(el('div', 'nome', x.nome || 'Senza nome'));
+        sx.appendChild(el('div', 'n', numeroBello(x.numero)));
+        li.appendChild(sx);
+        var adesso = c && x.numero === c.numero;
+        if (adesso) li.appendChild(el('span', 's adesso', 'adesso'));
+        else if (x.stato === 'inviato') li.appendChild(el('span', 's inviato', 'inviato'));
+        else if (x.stato === 'saltato') li.appendChild(el('span', 's saltato', 'saltato'));
         li.onclick = function () { menuContatto(x); };
         ul.appendChild(li);
       });
+      var nomi = { dafare: ['Da fare', conta.dafare], inviati: ['Inviati', inv], saltati: ['Saltati', sal], tutti: ['Tutti', tot] };
       document.querySelectorAll('.filtri button').forEach(function (b) {
-        b.classList.toggle('attivo', b.getAttribute('data-f') === filtro);
+        var f = b.getAttribute('data-f');
+        b.textContent = nomi[f][0];
+        b.appendChild(el('span', 'num', String(nomi[f][1])));
+        b.classList.toggle('attivo', f === filtro);
+        b.setAttribute('aria-pressed', f === filtro ? 'true' : 'false');
       });
     }
 
     function aggiornaPulsante(c) {
       clearInterval(timerAttesa);
+      var scritta = $('#i-apri-testo');
       function tick() {
         var resto = Math.ceil((fineAttesa - Date.now()) / 1000);
         if (resto > 0) {
           bApri.classList.add('attesa');
-          bApri.textContent = 'Pausa… ' + resto + ' s';
+          scritta.textContent = 'Pausa… ' + resto + ' s';
         } else {
           clearInterval(timerAttesa);
           bApri.classList.remove('attesa');
-          bApri.textContent = 'Apri WhatsApp per ' + (c.nome ? primoNome(c.nome) : '+' + c.numero);
+          scritta.textContent = 'Apri WhatsApp per ' + (c.nome ? primoNome(c.nome) : numeroBello(c.numero));
         }
       }
       tick();
@@ -595,13 +695,15 @@
       if (x.stato !== 'inviato') op.push({ testo: 'Segna come inviato', azione: function () { segna(x, 'inviato'); disegna(); } });
       if (x.stato !== 'dafare') op.push({ testo: 'Rimetti da fare', azione: function () { segna(x, 'dafare'); disegna(); } });
       if (x.stato === 'dafare') op.push({ testo: 'Salta', azione: function () { segna(x, 'saltato'); disegna(); } });
-      scegli((x.nome || 'Senza nome') + ' · +' + x.numero, op);
+      scegli(x.nome || 'Senza nome', op, null, numeroBello(x.numero));
     }
 
     // Quando si tocca "Apri WhatsApp" ricordiamo chi stiamo contattando.
     bApri.onclick = function (e) {
       if (fineAttesa > Date.now()) { e.preventDefault(); return; }
       var c = corrente(); if (!c) { e.preventDefault(); return; }
+      // doppio tocco per sbaglio: non apriamo la stessa chat due volte
+      if (dati.aperto && dati.aperto.numero === c.numero && Date.now() - dati.aperto.t < 2000) { e.preventDefault(); return; }
       dati.aperto = { lista: lista.id, numero: c.numero, t: Date.now() };
       salva();
       if (bApri.getAttribute('href').indexOf('whatsapp://') === 0) {
@@ -611,33 +713,40 @@
       }
     };
 
-    $('#i-salta').onclick = function () { var c = corrente(); if (c) { segna(c, 'saltato'); scelto = null; ultimoInviato = null; disegna(); } };
-    $('#i-segna').onclick = function () { var c = corrente(); if (c) { confermaInvio(c); } };
-    $('#i-annulla').onclick = function () {
-      if (!ultimoInviato) return;
-      var u = lista.contatti.filter(function (x) { return x.numero === ultimoInviato.numero; })[0];
-      if (u) { segna(u, 'dafare'); scelto = u.numero; }
-      ultimoInviato = null; fineAttesa = 0; disegna();
+    // "Annulla" nella barretta in basso: riporta la persona tra quelle da fare
+    function annulla(c, eraInviato) {
+      segna(c, 'dafare'); scelto = c.numero; ultimoInviato = null;
+      if (eraInviato) fineAttesa = 0;
+      disegna();
+    }
+    $('#i-salta').onclick = function () {
+      var c = corrente(); if (!c) return;
+      segna(c, 'saltato'); scelto = null; ultimoInviato = null; disegna();
+      avviso('Saltato ' + (c.nome ? primoNome(c.nome) : numeroBello(c.numero)), { testo: 'Annulla', fai: function () { annulla(c, false); } });
     };
-    $('#i-modifica').onclick = function () { vai('#/lista/' + lista.id + '/modifica'); };
+    $('#i-segna').onclick = function () { var c = corrente(); if (c) { confermaInvio(c); } };
+    document.getElementById('testa-modifica').onclick = function () { vai('#/lista/' + lista.id + '/modifica'); };
     document.querySelectorAll('.filtri button').forEach(function (b) {
       b.onclick = function () { filtro = b.getAttribute('data-f'); disegna(); };
     });
 
-    function confermaInvio(c) {
+    // apertoIl: quando era stato aperto WhatsApp. La pausa conta da lì,
+    // così il tempo passato in WhatsApp vale già come pausa e al ritorno il pulsante è subito pronto.
+    function confermaInvio(c, apertoIl) {
       segna(c, 'inviato');
       dati.aperto = null; salva();
       ultimoInviato = c; scelto = null;
-      fineAttesa = Date.now() + (Number(dati.impostazioni.pausa) || 0) * 1000;
+      fineAttesa = (apertoIl || Date.now()) + (Number(dati.impostazioni.pausa) || 0) * 1000;
       disegna();
-      if (!corrente()) avviso('Finito! 🎉'); else avviso('✓ Inviato a ' + (c.nome ? primoNome(c.nome) : '+' + c.numero));
+      var chi = c.nome ? primoNome(c.nome) : numeroBello(c.numero);
+      avviso('Inviato a ' + chi + (corrente() ? '' : '. Finito!'), { testo: 'Annulla', fai: function () { annulla(c, true); } });
     }
 
     schermoInvio.alRitorno = function () {
       var a = dati.aperto;
       if (!a || a.lista !== lista.id || Date.now() - a.t < 1200) return;
       var c = lista.contatti.filter(function (x) { return x.numero === a.numero; })[0];
-      if (c && c.stato !== 'inviato') confermaInvio(c);
+      if (c && c.stato !== 'inviato') confermaInvio(c, a.t);
       else { dati.aperto = null; salva(); }
     };
 
@@ -645,7 +754,7 @@
   }
 
   function schermoImpostazioni() {
-    intestazione('Impostazioni', true);
+    intestazione('Impostazioni', { indietro: true });
     app.innerHTML = '';
     app.appendChild(clona('t-impostazioni'));
     var s = dati.impostazioni;
@@ -722,14 +831,21 @@
     vai(m ? '#/lista/' + m[1] : '#/');
   };
   document.getElementById('impostazioni').onclick = function () { vai('#/impostazioni'); };
-  window.addEventListener('hashchange', function () { scelto = null; ultimoInviato = null; mostra(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', function () {
+    scelto = null; ultimoInviato = null; nascondiAvviso();
+    document.querySelectorAll('dialog').forEach(function (d) { if (d.open) d.close(); d.remove(); });
+    mostra(); window.scrollTo(0, 0);
+  });
+  // la barra in alto prende una riga sotto quando la pagina scorre
+  var testa = document.getElementById('barra-alta');
+  window.addEventListener('scroll', function () { testa.classList.toggle('staccato', window.scrollY > 4); }, { passive: true });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 
   // esposto solo per i test
-  window.__invioWA = { leggiContatti: leggiContatti, componi: componi, linkWhatsApp: linkWhatsApp, daVcard: daVcard, normalizzaNumero: normalizzaNumero };
+  window.__invioWA = { leggiContatti: leggiContatti, componi: componi, linkWhatsApp: linkWhatsApp, daVcard: daVcard, normalizzaNumero: normalizzaNumero, numeroBello: numeroBello };
 
   mostra();
 })();
