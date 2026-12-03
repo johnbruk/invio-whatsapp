@@ -176,7 +176,8 @@
     if (c.nome) {
       return t.replace(/\{nomecompleto\}/gi, c.nome).replace(/\{nome\}/gi, primoNome(c.nome));
     }
-    return t.replace(/ ?\{nome(completo)?\}/gi, '').replace(/^\s+/, '');
+    // senza nome: "Ciao {nome}, {nome}!" non deve diventare "Ciao,, !"
+    return t.replace(/ ?\{nome(completo)?\}/gi, '').replace(/([,;:])(\s*[,;:])+/g, '$1').replace(/[,;:]\s*([.!?])/g, '$1').replace(/^\s+/, '');
   }
 
   function eIphone() {
@@ -986,6 +987,8 @@
         var dopo = lista.contatti.slice(i + 1).concat(lista.contatti.slice(0, i)).filter(function (x) { return x.stato === 'dafare'; })[0];
         var bott = dopo && app.querySelector('#i-tutti li[data-numero="' + dopo.numero + '"] .rt-invia');
         if (bott) window.scrollBy(0, bott.getBoundingClientRect().top - yPrima);
+        // finito: «Finito!» compare in cima all'elenco, lo facciamo vedere
+        else if (!corrente()) window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       var chi = c.nome ? primoNome(c.nome) : numeroBello(c.numero);
       avviso('Inviato ' + aChi(chi) + (corrente() ? '' : '. Finito!'), { testo: 'Annulla', fai: function () { annulla(c, true); } });
@@ -994,6 +997,9 @@
     schermoInvio.alRitorno = function () {
       var a = dati.aperto;
       if (!a || a.lista !== lista.id || Date.now() - a.t < 1200) return;
+      // WhatsApp non si è mai aperto (link bloccato, «Annulla» sulla richiesta di aprire l'app):
+      // la pagina non è mai andata via, quindi non segniamo nessuno come inviato
+      if (!a.uscito) { dati.aperto = null; salva(); return; }
       var c = lista.contatti.filter(function (x) { return x.numero === a.numero; })[0];
       if (c && c.stato !== 'inviato') confermaInvio(c, a.t, a.y);
       else { dati.aperto = null; salva(); }
@@ -1166,7 +1172,13 @@
       schermoInvio.alRitorno();
     }
   }
-  document.addEventListener('visibilitychange', alRitorno);
+  // la pagina va via (si apre WhatsApp): lo ricordiamo, anche se il telefono chiude la pagina
+  function uscita() {
+    if (dati.aperto && !dati.aperto.uscito) { dati.aperto.uscito = true; salva(); }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') uscita(); else alRitorno(); });
+  window.addEventListener('blur', uscita);
+  window.addEventListener('pagehide', uscita);
   window.addEventListener('focus', alRitorno);
   window.addEventListener('pageshow', alRitorno);
 
